@@ -39,11 +39,11 @@
       "url": "https://news.google.com/rss/search?q=%22T%2B1%22+Switzerland+OR+Suisse+OR+SIX+settlement&hl=en&gl=CH&ceid=CH:en"
     },
     {
-      "id": "bcbs",
-      "name": "BRI – Comité de Bâle",
+      "id": "bcbs-news",
+      "name": "Comité de Bâle (presse)",
       "zone": "GLOBAL",
-      "type": "official",
-      "url": "https://www.bis.org/doclist/bcbs_publications.rss"
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=%22Basel+Committee%22+banking+supervision&hl=en&gl=US&ceid=US:en"
     },
     {
       "id": "bis-press",
@@ -58,14 +58,6 @@
       "zone": "GLOBAL",
       "type": "official",
       "url": "https://www.fsb.org/feed/",
-      "verify": true
-    },
-    {
-      "id": "imf",
-      "name": "FMI",
-      "zone": "GLOBAL",
-      "type": "official",
-      "url": "https://www.imf.org/en/News/RSS?Language=ENG",
       "verify": true
     },
     {
@@ -205,19 +197,11 @@
       "verify": true
     },
     {
-      "id": "fdic",
-      "name": "FDIC",
-      "zone": "US",
-      "type": "official",
-      "url": "https://www.fdic.gov/news/press-releases/rss.xml",
-      "verify": true
-    },
-    {
       "id": "us-news",
-      "name": "OCC / CFTC (presse)",
+      "name": "OCC / FDIC / CFTC (presse)",
       "zone": "US",
       "type": "press",
-      "url": "https://news.google.com/rss/search?q=OCC+OR+CFTC+bank+regulation&hl=en&gl=US&ceid=US:en"
+      "url": "https://news.google.com/rss/search?q=OCC+OR+FDIC+OR+CFTC+bank+regulation&hl=en&gl=US&ceid=US:en"
     },
     {
       "id": "rba",
