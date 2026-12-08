@@ -124,6 +124,8 @@ def update_news() -> list[dict]:
         key = norm_title(item["t"])
         if item["id"] in merged or key in seen_titles:
             continue
+        # reclassement à chaque passage : un changement de mots-clés s'applique aussi à l'historique
+        item["c"] = classify(f"{item['t']} {item['s']}", categories)
         merged[item["id"]] = item
         seen_titles.add(key)
 
