@@ -55,8 +55,14 @@ jobs:
         with:
           ref: main   # la version qui contient les données qui viennent d'être enregistrées
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: docs
+      # GitHub ne trouve parfois pas l'archive juste après son envoi : on retente une fois.
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
