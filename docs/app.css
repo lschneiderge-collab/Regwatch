@@ -142,3 +142,9 @@ h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:26px 0 6px}
 .kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .kv div{background:var(--panel);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted)}
 .kv b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dlist{background:var(--panel2);border-radius:16px;overflow:hidden;border-left:4px solid var(--red)}
+.drow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);min-height:64px}
+.drow:last-child{border-bottom:0}
+.drow b{display:block;font:700 16px/1.25 "Inter Tight",sans-serif}
+.drow small{display:block;font-size:13px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.drow .cd{flex:none;font:700 20px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}

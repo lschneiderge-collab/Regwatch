@@ -110,28 +110,41 @@ function renderNews() {
     : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '');
 }
 
-/* ---------- Dossiers (EU T+1) ---------- */
+/* ---------- Dossiers suivis (T+1, Bâle III UE, MiCA…) ---------- */
 const parseDay = d => { const [y, m = 1, j = 1] = d.split('-').map(Number); return new Date(y, m - 1, j); };
 const fmtMilestone = d => d.length === 4 ? d : d.length === 7
   ? parseDay(d).toLocaleDateString('fr-CH', {month: 'short', year: 'numeric'})
   : parseDay(d).toLocaleDateString('fr-CH', {day: 'numeric', month: 'short', year: 'numeric'});
+const endOf = d => d.length === 4 ? parseDay(d + '-12-31') : d.length === 7 ? new Date(parseDay(d).getFullYear(), parseDay(d).getMonth() + 1, 0) : parseDay(d);
+function nextStep(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const idx = d.milestones.findIndex(m => endOf(m.d) >= today);
+  const m = d.milestones[idx];
+  const days = m ? Math.round((parseDay(m.d) - today) / 864e5) : null;
+  return {idx, m, cd: !m ? 'En vigueur' : days > 0 ? 'J-' + days : days === 0 ? 'Jour J' : 'En cours'};
+}
 function renderDossier() {
   const box = $('#dossier');
-  const d = (news.dossiers || [])[0];
-  const visible = d && !st.hiddenCats.includes(d.cat) && (ui.nCat === 'all' || ui.nCat === d.cat)
-    && ['all', 'EU', 'UK', 'CH'].includes(ui.nZone) && !ui.q;
-  if (!visible) { box.innerHTML = ''; return; }
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = Math.round((parseDay(d.deadline) - today) / 864e5);
-  const n = news.items.filter(i => zoneOn(i.z) && i.c.includes(d.cat)).length;
-  const full = ui.nCat === d.cat;
-  const nextIdx = d.milestones.findIndex(m => parseDay(m.d.length === 4 ? m.d + '-12-31' : m.d) >= today);
-  box.innerHTML = `<div class="dos"><div class="dos-h"><div><h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p></div>
-    <div class="cd">${days > 0 ? 'J-' + days : days === 0 ? 'Jour J' : 'En vigueur'}<small>${esc(fmtMilestone(d.deadline))}</small></div></div>
-    ${full ? `<ul class="tl">${d.milestones.map((m, k) => `<li class="${k < nextIdx || nextIdx < 0 ? 'past' : k === nextIdx ? 'next' : ''}"><b>${esc(fmtMilestone(m.d))}</b><span>${esc(m.t)}</span></li>`).join('')}</ul>` : ''}
-    <div class="dos-a">${full ? '<button data-ncat="all">Fermer le dossier</button>' : `<button class="pri" data-ncat="${esc(d.cat)}">Ouvrir le dossier · ${n} articles</button>`}
-    ${full ? d.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)}</a>`).join('') : ''}</div>
-    ${full && d.verify ? `<p class="warn">${esc(d.verify)}</p>` : ''}</div>`;
+  const all = (news.dossiers || []).filter(d => !st.hiddenCats.includes(d.cat)
+    && (d.zones || ['EU']).some(zoneOn) && (ui.nZone === 'all' || (d.zones || ['EU']).includes(ui.nZone)));
+  if (ui.q) { box.innerHTML = ''; return; }
+  const open = all.find(d => d.cat === ui.nCat);
+  if (open) {
+    const d = open, nx = nextStep(d);
+    box.innerHTML = `<div class="dos"><div class="dos-h"><div><h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p></div>
+      <div class="cd">${esc(nx.cd)}<small>${nx.m ? esc(fmtMilestone(nx.m.d)) : ''}</small></div></div>
+      <ul class="tl">${d.milestones.map((m, k) => `<li class="${nx.idx < 0 || k < nx.idx ? 'past' : k === nx.idx ? 'next' : ''}"><b>${esc(fmtMilestone(m.d))}</b><span>${esc(m.t)}</span></li>`).join('')}</ul>
+      <div class="dos-a"><button data-ncat="all">Fermer le dossier</button>${d.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)}</a>`).join('')}</div>
+      ${d.verify ? `<p class="warn">${esc(d.verify)}</p>` : ''}</div>`;
+    return;
+  }
+  if (ui.nCat !== 'all' || !all.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<p class="day">Dossiers suivis</p><div class="dlist">${all.map(d => {
+    const nx = nextStep(d), n = news.items.filter(i => zoneOn(i.z) && i.c.includes(d.cat)).length;
+    return `<button class="drow" data-ncat="${esc(d.cat)}"><span><b>${esc(d.title)}</b>
+      <small>${nx.m ? 'Prochain jalon : ' + esc(fmtMilestone(nx.m.d)) + ' · ' + esc(nx.m.t) : 'Tous les jalons sont passés'}</small>
+      <small>${n} article${n > 1 ? 's' : ''}</small></span><span class="cd">${esc(nx.cd)}</span></button>`;
+  }).join('')}</div>`;
 }
 
 /* ---------- Marchés ---------- */

@@ -27,9 +27,15 @@ Application web installable sur iPhone (PWA), sans serveur et gratuite.
 
 Chaque modification de `config/` relance automatiquement la collecte. L'onglet **Réglages → Sources** de l'app indique quels flux fonctionnent.
 
-## Dossier EU T+1
+## Dossiers suivis
 
-Catégorie « EU T+1 » (mots-clés : T+1, settlement cycle, CSDR, T2S…) avec des sources presse dédiées pour l'UE, le Royaume-Uni et la Suisse. Une carte en tête de la Veille affiche le compte à rebours jusqu'au 11 octobre 2027 et les jalons, modifiables dans `config/sources.json` → `dossiers`.
+En tête de la Veille, chaque dossier affiche un compte à rebours jusqu'à son prochain jalon. Chaque dossier a sa catégorie et ses sources presse dédiées :
+
+- **EU T+1** : passage au règlement-livraison en T+1 le 11 octobre 2027 (UE, Royaume-Uni, Suisse) ;
+- **Bâle III UE** : CRR3 et CRD6, FRTB, introduction progressive du plancher de fonds propres jusqu'en 2030 ;
+- **MiCA** : crypto-actifs, stablecoins, agrément des prestataires (CASP), travel rule.
+
+Jalons et liens modifiables dans `config/sources.json` → `dossiers`.
 
 ## Limites connues
 
