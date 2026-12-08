@@ -6,13 +6,13 @@ const KEY = 'regwatch.v1';
 const PAGE = 40;
 
 /* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
-const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news'};
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS'};
 let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
-const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, status = null;
+const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null;
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,7 +25,8 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status')]);
+  const [n, m, s, f] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds')]);
+  if (f.status === 'fulfilled') funds = f.value;
   if (n.status === 'fulfilled') news = n.value;
   if (m.status === 'fulfilled') markets = m.value;
   if (s.status === 'fulfilled') status = s.value;
@@ -101,11 +102,36 @@ function renderNews() {
     .map(c => [c.id, c.label, base.filter(i => i.c.includes(c.id)).length]).filter(c => c[2] > 0);
   chips('#news-cats', [['all', 'Toutes catégories', base.length], ...cats], ui.nCat, 'ncat');
   document.querySelectorAll('#news-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mode));
+  renderDossier();
   const list = newsFiltered(false);
   $('#news-list').innerHTML = !news.items.length
     ? '<p class="empty">Aucune donnée pour l’instant.<br>La première collecte GitHub Actions remplit cette liste.</p>'
     : !list.length ? '<p class="empty">Rien ne correspond à ces filtres.</p>'
     : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '');
+}
+
+/* ---------- Dossiers (EU T+1) ---------- */
+const parseDay = d => { const [y, m = 1, j = 1] = d.split('-').map(Number); return new Date(y, m - 1, j); };
+const fmtMilestone = d => d.length === 4 ? d : d.length === 7
+  ? parseDay(d).toLocaleDateString('fr-CH', {month: 'short', year: 'numeric'})
+  : parseDay(d).toLocaleDateString('fr-CH', {day: 'numeric', month: 'short', year: 'numeric'});
+function renderDossier() {
+  const box = $('#dossier');
+  const d = (news.dossiers || [])[0];
+  const visible = d && !st.hiddenCats.includes(d.cat) && (ui.nCat === 'all' || ui.nCat === d.cat)
+    && ['all', 'EU', 'UK', 'CH'].includes(ui.nZone) && !ui.q;
+  if (!visible) { box.innerHTML = ''; return; }
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((parseDay(d.deadline) - today) / 864e5);
+  const n = news.items.filter(i => zoneOn(i.z) && i.c.includes(d.cat)).length;
+  const full = ui.nCat === d.cat;
+  const nextIdx = d.milestones.findIndex(m => parseDay(m.d.length === 4 ? m.d + '-12-31' : m.d) >= today);
+  box.innerHTML = `<div class="dos"><div class="dos-h"><div><h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p></div>
+    <div class="cd">${days > 0 ? 'J-' + days : days === 0 ? 'Jour J' : 'En vigueur'}<small>${esc(fmtMilestone(d.deadline))}</small></div></div>
+    ${full ? `<ul class="tl">${d.milestones.map((m, k) => `<li class="${k < nextIdx || nextIdx < 0 ? 'past' : k === nextIdx ? 'next' : ''}"><b>${esc(fmtMilestone(m.d))}</b><span>${esc(m.t)}</span></li>`).join('')}</ul>` : ''}
+    <div class="dos-a">${full ? '<button data-ncat="all">Fermer le dossier</button>' : `<button class="pri" data-ncat="${esc(d.cat)}">Ouvrir le dossier · ${n} articles</button>`}
+    ${full ? d.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)}</a>`).join('') : ''}</div>
+    ${full && d.verify ? `<p class="warn">${esc(d.verify)}</p>` : ''}</div>`;
 }
 
 /* ---------- Marchés ---------- */
@@ -165,6 +191,61 @@ function drawChart() {
   chartRO = new ResizeObserver(draw); chartRO.observe(box);
 }
 
+/* ---------- Fonds ---------- */
+const SORTS = [['rr3', 'Rendement/risque 3A'], ['m1', '1 mois'], ['ytd', 'YTD'], ['y1', '1 an'], ['y2', '2 ans p.a.'], ['y3', '3 ans p.a.'], ['y5', '5 ans p.a.'], ['ter', 'Frais les plus bas']];
+const sortLabel = k => (SORTS.find(x => x[0] === k) || [, k])[1];
+const terCls = t => t == null ? '' : t <= 0.15 ? 'lo' : t >= 0.5 ? 'hi' : '';
+const fmtTer = t => t == null ? 'TER n.d.' : 'TER ' + t.toLocaleString('fr-CH', {maximumFractionDigits: 2}) + ' %';
+function fundsFiltered() {
+  return funds.items.filter(f => (st.fDom === 'all' || f.dom === st.fDom) && (ui.fCat === 'all' || f.cat === ui.fCat));
+}
+function renderFunds() {
+  const inDom = funds.items.filter(f => st.fDom === 'all' || f.dom === st.fDom);
+  chips('#fd-cats', [['all', 'Toutes catégories', inDom.length],
+    ...Object.entries(funds.categories).map(([c, l]) => [c, l, inDom.filter(f => f.cat === c).length]).filter(c => c[2])], ui.fCat, 'fcat');
+  document.querySelectorAll('#fd-dom button').forEach(b => b.classList.toggle('on', b.dataset.v === st.fDom));
+  chips('#fd-sort', SORTS.map(([k, l]) => [k, l]), st.fSort, 'fsort');
+  const k = st.fSort, asc = k === 'ter';
+  const list = fundsFiltered();
+  const ranked = list.filter(f => f[k] != null).sort((a, b) => asc ? a[k] - b[k] : b[k] - a[k]);
+  const missing = list.filter(f => f[k] == null);
+  if (!list.length) { $('#fd-list').innerHTML = `<p class="empty">${funds.items.length ? 'Aucun fonds pour ces filtres.' : 'Disponible après la première collecte.'}</p>`; return; }
+  const val = f => k === 'ter' ? fmtTer(f.ter).replace('TER ', '') : k === 'rr3' ? f.rr3.toLocaleString('fr-CH', {minimumFractionDigits: 2}) : fmtPct(f[k]);
+  const row = (f, rank) => {
+    const open = ui.fOpen === f.s;
+    const kv = [['1 mois', fmtPct(f.m1), f.m1], ['YTD', fmtPct(f.ytd), f.ytd], ['1 an', fmtPct(f.y1), f.y1],
+      ['2 ans p.a.', fmtPct(f.y2), f.y2], ['3 ans p.a.', fmtPct(f.y3), f.y3], ['5 ans p.a.', fmtPct(f.y5), f.y5],
+      ['Cumul 3 ans', fmtPct(f.c3), f.c3], ['Cumul 5 ans', fmtPct(f.c5), f.c5], ['Volatilité 3A', f.vol3 == null ? '—' : fmtPct(f.vol3).replace('+', ''), null],
+      ['Perte max 3A', fmtPct(f.dd3), f.dd3], ['Rend./risque 3A', f.rr3 == null ? '—' : f.rr3.toLocaleString('fr-CH', {minimumFractionDigits: 2}), f.rr3],
+      ['Frais (TER)', f.ter == null ? 'n.d.' : fmtTer(f.ter).replace('TER ', '') + (f.ter_src ? ' · ' + f.ter_src : ''), null]];
+    return `<div class="mk"><button class="fd-row" data-fopen="${esc(f.s)}" aria-expanded="${open}">
+      <span class="rk">${rank ?? '–'}</span>
+      <div><div class="fd-n">${esc(f.n)}</div><div class="fd-s"><span>${esc(f.s)}</span><span>${esc(f.type)} · ${esc(f.dom)} · ${esc(f.cur)}</span><span class="ter ${terCls(f.ter)}">${esc(fmtTer(f.ter))}</span></div></div>
+      <div class="fd-v"><b class="${k === 'ter' || k === 'rr3' ? '' : cls(f[k]) + '-t'}">${f[k] == null ? '—' : esc(val(f))}</b><small>${esc(sortLabel(k))}</small></div></button>
+      ${open ? `<div class="mk-detail"><div class="fig" id="fchart" data-s="${esc(f.s)}"></div>
+        <div class="kv">${kv.map(([l, v, n]) => `<div>${esc(l)}<b class="${n == null ? '' : cls(n) + '-t'}">${esc(v)}</b></div>`).join('')}</div>
+        <p class="hint" style="margin-top:8px">Cours du ${esc(f.at)} · historique 5 ans hebdomadaire · ${esc(f.cur)}</p></div>` : ''}</div>`;
+  };
+  $('#fd-list').innerHTML = ranked.map((f, i) => row(f, i + 1)).join('')
+    + (missing.length ? `<p class="grp">Historique insuffisant pour ce critère</p>` + missing.map(f => row(f, null)).join('') : '');
+  drawFundChart();
+}
+let fundRO;
+function drawFundChart() {
+  const box = $('#fchart');
+  if (fundRO) fundRO.disconnect();
+  if (!box) return;
+  const f = funds.items.find(x => x.s === box.dataset.s);
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight, h = f.h;
+    if (!W || h.length < 2) return;
+    const col = h[h.length - 1] >= h[0] ? 'var(--up)' : 'var(--down)', line = sparkPath(h, W, H - 18, 4);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="${line}L${W - 4},${H - 18}L4,${H - 18}Z" fill="${col}" opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2"/>
+      <text x="4" y="${H - 3}" font-size="11" fill="var(--muted)">${h.length >= 255 ? 'il y a 5 ans' : 'début'}</text><text x="${W - 4}" y="${H - 3}" font-size="11" fill="var(--muted)" text-anchor="end">aujourd’hui</text></svg>`;
+  };
+  fundRO = new ResizeObserver(draw); fundRO.observe(box);
+}
+
 /* ---------- Suivis ---------- */
 function renderSaved() {
   const items = Object.values(st.saved).sort((a, b) => b.d.localeCompare(a.d));
@@ -180,23 +261,23 @@ function renderSettings() {
   $('#set-cats').innerHTML = news.categories.map(c => toggle(`cat="${esc(c.id)}"`, c.label, '', !st.hiddenCats.includes(c.id))).join('');
   if (status) {
     const ok = status.feeds.filter(f => f.ok).length, m = status.markets || {};
-    $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · vérifié ${rel(status.updated)}`;
+    $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · fonds : ${status.funds?.ok ? status.funds.n : 'erreur'} · vérifié ${rel(status.updated)}`;
     $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
       `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(f.err)}</small></span><span class="${f.ok ? 'ok' : 'ko'}">${f.ok ? 'OK' : 'Échec'}</span></div>`).join('');
   } else $('#src-summary').textContent = 'État des sources disponible après la première collecte.';
 }
 
 /* ---------- rendu global ---------- */
-const titles = {news: 'Veille', markets: 'Marchés', saved: 'Suivis', settings: 'Réglages'};
+const titles = {news: 'Veille', markets: 'Marchés', funds: 'Fonds', saved: 'Suivis', settings: 'Réglages'};
 function render() {
   const tab = st.tab;
   for (const t of Object.keys(titles)) $('#v-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#title').textContent = titles[tab];
-  const upd = tab === 'markets' ? markets.updated : news.updated;
+  const upd = tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : news.updated;
   $('#meta').textContent = upd ? `Mis à jour ${rel(upd)}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
   $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
-  ({news: renderNews, markets: renderMarkets, saved: renderSaved, settings: renderSettings})[tab]();
+  ({news: renderNews, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
 }
 
 /* ---------- interactions ---------- */
@@ -219,6 +300,10 @@ document.addEventListener('click', e => {
   if (d.ncat) { ui.nCat = d.ncat; ui.limit = PAGE; render(); return; }
   if (d.mzone) { ui.mZone = d.mzone; ui.mCat = 'all'; render(); return; }
   if (d.mcat) { ui.mCat = d.mcat; render(); return; }
+  if (d.fcat) { ui.fCat = d.fcat; render(); return; }
+  if (d.fsort) { st.fSort = d.fsort; persist(); render(); return; }
+  if (d.fopen) { ui.fOpen = ui.fOpen === d.fopen ? null : d.fopen; render(); return; }
+  if (t.closest('#fd-dom')) { st.fDom = d.v; ui.fCat = 'all'; persist(); render(); return; }
   if (d.open) { ui.open = ui.open === d.open ? null : d.open; render(); return; }
   if (t.closest('#news-mode')) { st.mode = d.v; ui.limit = PAGE; persist(); render(); return; }
   if (t.closest('#mk-period')) { st.period = d.v; persist(); render(); return; }

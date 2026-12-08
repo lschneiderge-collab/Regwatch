@@ -38,6 +38,7 @@
     <div class="seg" id="news-mode">
       <button data-v="all" class="on">Tout</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button>
     </div>
+    <div id="dossier"></div>
     <div id="news-list"></div>
   </section>
 
@@ -49,6 +50,17 @@
     </div>
     <div id="mk-movers"></div>
     <div id="mk-list"></div>
+  </section>
+
+  <section id="v-funds" class="view" hidden>
+    <div class="chips scroll" id="fd-cats"></div>
+    <div class="seg" id="fd-dom">
+      <button data-v="all">Tous</button><button data-v="UCITS" class="on">UCITS</button><button data-v="US">US</button>
+    </div>
+    <p class="lbl">Classer par</p>
+    <div class="chips scroll" id="fd-sort"></div>
+    <div id="fd-list"></div>
+    <p class="hint">Rendements calculés sur cours ajustés des dividendes, dans la devise de cotation, nets des frais du fonds mais pas des frais de courtage ni des impôts. 2, 3 et 5 ans : rendement annualisé. Ratio rendement/risque : rendement annualisé sur 3 ans divisé par la volatilité. Classement limité à l'univers de <code>config/funds.json</code>, pas à tout le marché. Les performances passées ne préjugent pas des performances futures.</p>
   </section>
 
   <section id="v-saved" class="view" hidden>
@@ -76,6 +88,7 @@
 <nav class="tabs" id="tabs">
   <button data-tab="news" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>
   <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8" /></svg><span>Marchés</span></button>
+  <button data-tab="funds"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg><span>Fonds</span></button>
   <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg><span>Suivis</span></button>
   <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span></button>
 </nav>

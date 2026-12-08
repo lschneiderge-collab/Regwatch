@@ -3,6 +3,7 @@
 Exécuté par GitHub Actions. Écrit trois fichiers lus par l'app :
   docs/data/news.json     publications classées par zone et catégorie
   docs/data/markets.json  cours, variations et mini-historique
+  docs/data/funds.json    classement des fonds (rendements, frais, risque)
   docs/data/status.json   état de chaque source (pour repérer les flux morts)
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ import json
 import re
 import sys
 import time
+import pandas as pd
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -134,6 +136,7 @@ def update_news() -> list[dict]:
         "zones": cfg["zones"],
         "categories": [{"id": c["id"], "label": c["label"]} for c in categories]
                       + [{"id": "other", "label": "Autres"}],
+        "dossiers": cfg.get("dossiers", []),
         "items": items,
     })
     return [s for _, s in results]
@@ -185,16 +188,114 @@ def update_markets() -> dict:
     return {"ok": True, "n": len(rows), "failed": failed}
 
 
+def fund_ter(symbol: str) -> float | None:
+    """Frais courants publiés par Yahoo (fraction, ex. 0.0007 = 0,07 %)."""
+    import yfinance as yf
+    try:
+        ops = yf.Ticker(symbol).funds_data.fund_operations
+        raw = float(ops.loc["Annual Report Expense Ratio", symbol])
+    except Exception:
+        return None
+    pct = raw * 100
+    return round(pct, 3) if 0 < pct < 5 else None
+
+
+def update_funds() -> dict:
+    import numpy as np
+    import yfinance as yf
+
+    cfg = load(CONFIG / "funds.json", {})
+    funds = cfg["funds"]
+    previous = {f["s"]: f for f in load(OUT / "funds.json", {}).get("items", [])}
+    try:
+        # auto_adjust : cours ajustés des dividendes, donc proches du rendement total
+        df = yf.download([f["s"] for f in funds], period="6y", interval="1d",
+                         group_by="ticker", auto_adjust=True, progress=False, threads=True)
+    except Exception as exc:
+        return {"ok": False, "err": str(exc)[:160]}
+
+    rows, failed = [], []
+    for f in funds:
+        try:
+            px = df[f["s"]]["Close"].dropna()
+        except KeyError:
+            px = []
+        if len(px) < 30:
+            failed.append(f["s"])
+            continue
+        end, last = px.index[-1], float(px.iloc[-1])
+
+        def back(**delta):
+            """Rendement cumulé depuis la date d'il y a N (None si l'historique est trop court)."""
+            start = end - pd.DateOffset(**delta)
+            if px.index[0] > start + timedelta(days=7):
+                return None
+            base = float(px[px.index <= start].iloc[-1]) if (px.index <= start).any() else float(px.iloc[0])
+            return last / base - 1
+
+        def ann(cum, years):
+            return None if cum is None else round(((1 + cum) ** (1 / years) - 1) * 100, 2)
+
+        prev_year = px[px.index.year < end.year]
+        cum = {k: back(years=k) for k in (1, 2, 3, 5)}
+        r3 = px[px.index >= end - pd.DateOffset(years=3)]
+        daily = np.log(r3 / r3.shift(1)).dropna()
+        vol3 = float(daily.std() * np.sqrt(252) * 100) if len(daily) > 500 else None
+        dd = float((r3 / r3.cummax() - 1).min() * 100) if len(r3) > 500 else None
+        y3 = ann(cum[3], 3)
+
+        ter, ter_src = f.get("ter"), "émetteur"
+        if ter is None:
+            old = previous.get(f["s"], {})
+            fresh_enough = old.get("ter_at", "") >= (NOW - timedelta(days=7)).date().isoformat()
+            if fresh_enough:  # une requête Yahoo par fonds et par semaine, succès ou échec
+                ter, ter_at = old.get("ter"), old["ter_at"]
+            else:
+                ter, ter_at = fund_ter(f["s"]), NOW.date().isoformat()
+            ter_src = "Yahoo" if ter is not None else None
+        else:
+            ter_at = None
+
+        rows.append({
+            **f,
+            "ter": ter, "ter_src": ter_src, "ter_at": ter_at,
+            "p": round(last, 4), "at": end.strftime("%Y-%m-%d"),
+            "m1": round(back(months=1) * 100, 2) if back(months=1) is not None else None,
+            "ytd": round((last / float(prev_year.iloc[-1]) - 1) * 100, 2) if len(prev_year) else None,
+            "y1": round(cum[1] * 100, 2) if cum[1] is not None else None,
+            "y2": ann(cum[2], 2), "y3": y3, "y5": ann(cum[5], 5),
+            "c3": round(cum[3] * 100, 1) if cum[3] is not None else None,
+            "c5": round(cum[5] * 100, 1) if cum[5] is not None else None,
+            "vol3": round(vol3, 2) if vol3 else None,
+            "dd3": round(dd, 1) if dd is not None else None,
+            "rr3": round(y3 / vol3, 2) if y3 is not None and vol3 else None,
+            "h": [round(float(v), 3) for v in px.iloc[::5].tolist()[-260:]],
+        })
+
+    if not rows:
+        return {"ok": False, "err": "aucun cours de fonds reçu", "failed": failed}
+    save(OUT / "funds.json", {
+        "updated": NOW.isoformat(timespec="minutes"),
+        "categories": cfg["categories"],
+        "items": rows,
+    })
+    return {"ok": True, "n": len(rows), "failed": failed}
+
+
 def main() -> int:
     feeds = update_news()
     try:
         markets = update_markets()
     except Exception as exc:
         markets = {"ok": False, "err": str(exc)[:160]}
+    try:
+        funds = update_funds()
+    except Exception as exc:
+        funds = {"ok": False, "err": str(exc)[:160]}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
-                               "feeds": feeds, "markets": markets})
+                               "feeds": feeds, "markets": markets, "funds": funds})
     ok = sum(f["ok"] for f in feeds)
-    print(f"Flux: {ok}/{len(feeds)} OK · Marchés: {markets}")
+    print(f"Flux: {ok}/{len(feeds)} OK · Marchés: {markets} · Fonds: {funds}")
     for f in feeds:
         if not f["ok"]:
             print(f"  ✗ {f['id']}: {f['err']}")
