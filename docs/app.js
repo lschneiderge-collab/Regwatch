@@ -67,6 +67,9 @@ const chips = (el, list, active, attr) => {
 };
 
 /* ---------- Veille ---------- */
+const FOCUS = ['fx', 'derivs', 'repo'];
+// Priorité : note de l'IA (2 ou 3) si disponible, sinon catégories FX / dérivés / repo par mots-clés.
+const isPrio = i => i.ai ? i.ai.p >= 2 : i.c.some(c => FOCUS.includes(c));
 function newsFiltered(ignoreCat) {
   const q = ui.q.trim().toLowerCase();
   return news.items.filter(i =>
@@ -74,14 +77,16 @@ function newsFiltered(ignoreCat) {
     (ui.nZone === 'all' || i.z === ui.nZone) &&
     (ignoreCat || ui.nCat === 'all' || i.c.includes(ui.nCat)) &&
     !i.c.every(c => st.hiddenCats.includes(c)) &&
-    (st.mode === 'all' || st.mode === 'unread' ? (st.mode !== 'unread' || !st.read[i.id]) : i.ty === st.mode) &&
-    (!q || (i.t + ' ' + i.s + ' ' + i.sn).toLowerCase().includes(q)));
+    (st.mode === 'all' || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
+    (!q || (i.t + ' ' + i.s + ' ' + (i.ai ? i.ai.s : '') + ' ' + i.sn).toLowerCase().includes(q)));
 }
 function itemHTML(i) {
   const read = st.read[i.id], saved = st.saved[i.id];
   return `<a class="item${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
     <div class="it-h">${read ? '' : '<span class="dot" aria-label="non lu"></span>'}<span class="z">${esc(i.z)}</span><span class="src">${esc(i.sn)}</span><span>· ${esc(rel(i.d))}</span></div>
-    <p class="it-t">${esc(i.t)}</p>${i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}
+    <p class="it-t">${esc(i.t)}</p>
+    ${i.ai && i.ai.p >= 2 ? `<p class="prio p${i.ai.p}">${i.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${i.ai.w ? ' · ' + esc(i.ai.w) : ''}</p>` : ''}
+    ${i.ai ? `<p class="it-s ai">${esc(i.ai.s)}</p>` : i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}
     <div class="tags">${i.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div>
     <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button></a>`;
 }
@@ -138,7 +143,7 @@ function renderDossier() {
       ${d.verify ? `<p class="warn">${esc(d.verify)}</p>` : ''}</div>`;
     return;
   }
-  if (ui.nCat !== 'all' || !all.length) { box.innerHTML = ''; return; }
+  if (ui.nCat !== 'all' || st.mode !== 'all' || !all.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<p class="day">Dossiers suivis</p><div class="dlist">${all.map(d => {
     const nx = nextStep(d), n = news.items.filter(i => zoneOn(i.z) && i.c.includes(d.cat)).length;
     return `<button class="drow" data-ncat="${esc(d.cat)}"><span><b>${esc(d.title)}</b>
@@ -274,6 +279,10 @@ function renderSettings() {
   $('#set-cats').innerHTML = news.categories.map(c => toggle(`cat="${esc(c.id)}"`, c.label, '', !st.hiddenCats.includes(c.id))).join('');
   if (status) {
     const ok = status.feeds.filter(f => f.ok).length, m = status.markets || {};
+    const ai = status.ai || {};
+    $('#ai-status').textContent = ai.active
+      ? `Active (${ai.model}) · ${ai.done} publications analysées au dernier passage · ${ai.pending} en attente${ai.errors && ai.errors.length ? ' · erreurs : ' + ai.errors.join(' ; ') : ''}`
+      : `Inactive : ${ai.reason || 'pas encore lancée'}. Le classement par mots-clés est utilisé.`;
     $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · fonds : ${status.funds?.ok ? status.funds.n : 'erreur'} · vérifié ${rel(status.updated)}`;
     $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
       `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(f.err)}</small></span><span class="${f.ok ? 'ok' : 'ko'}">${f.ok ? 'OK' : 'Échec'}</span></div>`).join('');

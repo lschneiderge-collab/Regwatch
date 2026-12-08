@@ -148,3 +148,8 @@ h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:26px 0 6px}
 .drow b{display:block;font:700 16px/1.25 "Inter Tight",sans-serif}
 .drow small{display:block;font-size:13px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .drow .cd{flex:none;font:700 20px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prio{margin:6px 0 2px;font-size:13px;font-weight:600;display:inline-block;padding:2px 8px;border-radius:6px}
+.prio.p3{background:var(--red);color:#fff}
+.prio.p2{background:light-dark(#f6d8b8,#4a3520);color:light-dark(#7a3d00,#ffc58a)}
+.it-s.ai{-webkit-line-clamp:4;color:var(--ink);opacity:.85}
+.seg button{font-size:13.5px}

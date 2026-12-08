@@ -108,13 +108,19 @@ def norm_title(t: str) -> str:
     return re.sub(r"[^a-z0-9]", "", t.lower())[:80]
 
 
-def update_news() -> list[dict]:
+def update_news() -> tuple[list[dict], dict]:
     cfg = load(CONFIG / "sources.json", {})
     categories = cfg["categories"]
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda s: fetch_feed(s, categories), cfg["sources"]))
 
     old = load(OUT / "news.json", {}).get("items", [])
+    # Analyses IA déjà payées : on les garde même si l'article revient sous un autre id.
+    old_ai = {}
+    for o in old:
+        if o.get("ai"):
+            old_ai[o["id"]] = o["ai"]
+            old_ai[norm_title(o["t"])] = o["ai"]
     merged: dict[str, dict] = {}
     seen_titles: set[str] = set()
     fresh = [i for items, _ in results for i in items]
@@ -124,6 +130,8 @@ def update_news() -> list[dict]:
         key = norm_title(item["t"])
         if item["id"] in merged or key in seen_titles:
             continue
+        if not item.get("ai") and (old_ai.get(item["id"]) or old_ai.get(key)):
+            item["ai"] = old_ai.get(item["id"]) or old_ai.get(key)
         # reclassement à chaque passage : un changement de mots-clés s'applique aussi à l'historique
         item["c"] = classify(f"{item['t']} {item['s']}", categories)
         merged[item["id"]] = item
@@ -133,6 +141,17 @@ def update_news() -> list[dict]:
     future = (NOW + timedelta(days=2)).isoformat()
     items = sorted((i for i in merged.values() if cutoff <= i["d"] <= future),
                    key=lambda i: i["d"], reverse=True)[:MAX_ITEMS]
+
+    try:
+        from ai import enrich
+        ai_status = enrich(items, categories, load(CONFIG / "ai.json", {}))
+    except Exception as exc:  # l'IA ne doit jamais bloquer la collecte
+        ai_status = {"active": False, "reason": f"erreur : {str(exc)[:160]}"}
+    valid = {c["id"] for c in categories} | {"other"}
+    for i in items:  # l'analyse IA, quand elle existe, remplace le classement par mots-clés
+        if i.get("ai"):
+            i["c"] = [c for c in i["ai"]["c"] if c in valid] or i["c"]
+
     save(OUT / "news.json", {
         "updated": NOW.isoformat(timespec="minutes"),
         "zones": cfg["zones"],
@@ -141,7 +160,7 @@ def update_news() -> list[dict]:
         "dossiers": cfg.get("dossiers", []),
         "items": items,
     })
-    return [s for _, s in results]
+    return [s for _, s in results], ai_status
 
 
 def update_markets() -> dict:
@@ -285,7 +304,7 @@ def update_funds() -> dict:
 
 
 def main() -> int:
-    feeds = update_news()
+    feeds, ai_status = update_news()
     try:
         markets = update_markets()
     except Exception as exc:
@@ -295,9 +314,11 @@ def main() -> int:
     except Exception as exc:
         funds = {"ok": False, "err": str(exc)[:160]}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
-                               "feeds": feeds, "markets": markets, "funds": funds})
+                               "feeds": feeds, "markets": markets, "funds": funds,
+                               "ai": ai_status})
     ok = sum(f["ok"] for f in feeds)
     print(f"Flux: {ok}/{len(feeds)} OK · Marchés: {markets} · Fonds: {funds}")
+    print(f"IA: {ai_status}")
     for f in feeds:
         if not f["ok"]:
             print(f"  ✗ {f['id']}: {f['err']}")

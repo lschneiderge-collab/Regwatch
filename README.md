@@ -37,6 +37,19 @@ En tête de la Veille, chaque dossier affiche un compte à rebours jusqu'à son 
 
 Jalons et liens modifiables dans `config/sources.json` → `dossiers`.
 
+## Analyse IA (optionnelle)
+
+`scripts/ai.py` envoie les nouvelles publications à l'API Claude, par lots de 20. Pour chacune, il produit :
+- un résumé en français ;
+- 1 à 3 catégories ;
+- une **priorité de 0 à 3** pour les activités suivies : change (FX), dérivés, repo et financement sur titres. Ces activités sont décrites dans `config/ai.json`, champ `focus`.
+
+Le filtre **Priorité** de la Veille affiche les publications notées 2 ou 3.
+
+- **Activation** : ajouter le secret `ANTHROPIC_API_KEY` dans Settings → Secrets and variables → Actions. Sans ce secret, le classement par mots-clés reste en place.
+- **Modèle et coût** : modèle, effort, taille des lots et plafond par collecte se règlent dans `config/ai.json`. Chaque publication n'est analysée qu'une fois.
+- **Suivi** : Réglages → Analyse IA indique le nombre de publications analysées et les erreurs éventuelles.
+
 ## Limites connues
 
 - Les URL des flux n'ont pas toutes pu être testées avant la mise en ligne : vérifier l'état des sources après la première collecte.

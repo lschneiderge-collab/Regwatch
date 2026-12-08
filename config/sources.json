@@ -11,6 +11,34 @@
   },
   "sources": [
     {
+      "id": "fx-news",
+      "name": "FX (presse)",
+      "zone": "GLOBAL",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=%22FX+Global+Code%22+OR+%22foreign+exchange%22+regulation+OR+%22FX+settlement+risk%22&hl=en&gl=GB&ceid=GB:en"
+    },
+    {
+      "id": "derivs-news",
+      "name": "Dérivés (presse)",
+      "zone": "GLOBAL",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=EMIR+OR+%22uncleared+margin%22+OR+%22derivatives+clearing%22+OR+%22swaps+regulation%22&hl=en&gl=GB&ceid=GB:en"
+    },
+    {
+      "id": "repo-news",
+      "name": "Repo (presse)",
+      "zone": "GLOBAL",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=%22repo+market%22+regulation+OR+SFTR+OR+%22Treasury+clearing%22+OR+%22securities+financing%22&hl=en&gl=US&ceid=US:en"
+    },
+    {
+      "id": "fxdr-fr",
+      "name": "Dérivés, repo, change (presse FR)",
+      "zone": "EU",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=EMIR+OR+%22pension+livr%C3%A9e%22+OR+%22march%C3%A9+des+changes%22+r%C3%A9glementation&hl=fr&gl=FR&ceid=FR:fr"
+    },
+    {
       "id": "b3-en",
       "name": "Bâle III UE (presse)",
       "zone": "EU",
@@ -319,6 +347,86 @@
         "règle de voyage",
         "2023/1114",
         "micar"
+      ]
+    },
+    {
+      "id": "fx",
+      "label": "Change (FX)",
+      "keywords": [
+        "foreign exchange",
+        "fx ",
+        "fx-",
+        "forex",
+        "marché des changes",
+        "change à terme",
+        "fx global code",
+        "code global de change",
+        "ndf",
+        "non-deliverable",
+        "cls bank",
+        "settlement risk",
+        "risque de règlement",
+        "fx swap",
+        "swap de change"
+      ]
+    },
+    {
+      "id": "derivs",
+      "label": "Dérivés",
+      "keywords": [
+        "derivative",
+        "dérivé",
+        "emir",
+        "swap",
+        "futures",
+        "clearing",
+        "compensation",
+        "ccp",
+        "contrepartie centrale",
+        "isda",
+        "sa-ccr",
+        "uncleared",
+        "non compensé",
+        "active account",
+        "compte actif",
+        "dodd-frank",
+        "cftc",
+        "trade reporting",
+        " otc",
+        "initial margin",
+        "variation margin",
+        "marges initiales"
+      ]
+    },
+    {
+      "id": "repo",
+      "label": "Repo & financement titres",
+      "keywords": [
+        "repurchase",
+        "pension livrée",
+        "pensions livrées",
+        "sftr",
+        "securities financing",
+        "financement sur titres",
+        "collateral",
+        "collatéral",
+        "haircut",
+        "décote",
+        "triparty",
+        "tri-party",
+        "treasury clearing",
+        "money market",
+        "marché monétaire",
+        "securities lending",
+        "prêt de titres",
+        " repo ",
+        " repo,",
+        " repo.",
+        " repo:",
+        " repos ",
+        "repo market",
+        "repo rate",
+        "(repo"
       ]
     },
     {
