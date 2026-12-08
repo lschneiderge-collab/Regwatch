@@ -5,10 +5,13 @@ on:
     - cron: "17 */2 * * *"   # toutes les 2 heures
   workflow_dispatch:          # bouton « Run workflow » dans l'onglet Actions
   push:
-    paths: ["config/**", "scripts/**"]
+    branches: [main]
+    paths: ["config/**", "scripts/**", "docs/**", ".github/workflows/**"]
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: data-update
@@ -33,3 +36,22 @@ jobs:
           git add docs/data
           git diff --cached --quiet || git commit -m "Données $(date -u +'%Y-%m-%d %H:%M') UTC"
           git pull --rebase -q && git push
+
+  # Publie l'app (dossier docs/) sur GitHub Pages après chaque collecte.
+  # Réglage requis une fois : Settings → Pages → Source : « GitHub Actions ».
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # la version qui contient les données qui viennent d'être enregistrées
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4

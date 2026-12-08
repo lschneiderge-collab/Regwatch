@@ -15,7 +15,7 @@ Application web installable sur iPhone (PWA), sans serveur et gratuite.
 
 ## Installation depuis l'iPhone
 
-1. Dépôt GitHub → **Settings → Pages** → Source : *Deploy from a branch*, branche `main`, dossier `/docs` → Save.
+1. Dépôt GitHub → **Settings → Pages** → Source : **GitHub Actions** (la publication est faite par le workflow après chaque collecte).
 2. **Actions** → « Mise à jour des données » → **Run workflow** (première collecte, environ 2 minutes).
 3. Ouvrir `https://<ton-identifiant>.github.io/<nom-du-depot>/` dans **Safari** → bouton Partager → **Sur l'écran d'accueil**.
 
