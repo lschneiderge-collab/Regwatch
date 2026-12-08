@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RegWatch</title>
+<meta name="description" content="Veille réglementaire bancaire et financière et données de marché, par zone et par catégorie.">
+<meta name="theme-color" content="#d5dbe0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16191c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="RegWatch">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <h1 id="title">Veille</h1>
+    <button class="icon-btn" id="refresh" aria-label="Actualiser">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <p class="meta" id="meta">Chargement…</p>
+</header>
+
+<main>
+  <section id="v-news" class="view">
+    <div class="search"><input id="q" type="search" placeholder="Rechercher (Bâle, MiCA, FINMA…)" autocomplete="off"></div>
+    <div class="chips scroll" id="news-zones"></div>
+    <div class="chips scroll" id="news-cats"></div>
+    <div class="seg" id="news-mode">
+      <button data-v="all" class="on">Tout</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button>
+    </div>
+    <div id="news-list"></div>
+  </section>
+
+  <section id="v-markets" class="view" hidden>
+    <div class="chips scroll" id="mk-zones"></div>
+    <div class="chips scroll" id="mk-cats"></div>
+    <div class="seg" id="mk-period">
+      <button data-v="d1" class="on">1J</button><button data-v="w1">1S</button><button data-v="m1">1M</button><button data-v="ytd">YTD</button><button data-v="y1">1A</button>
+    </div>
+    <div id="mk-movers"></div>
+    <div id="mk-list"></div>
+  </section>
+
+  <section id="v-saved" class="view" hidden>
+    <div id="saved-list"></div>
+  </section>
+
+  <section id="v-settings" class="view" hidden>
+    <h2>Zones actives</h2>
+    <p class="hint">Les zones désactivées disparaissent de la veille et des marchés.</p>
+    <div class="card" id="set-zones"></div>
+    <h2>Catégories réglementaires</h2>
+    <div class="card" id="set-cats"></div>
+    <h2>Sources</h2>
+    <p class="hint" id="src-summary"></p>
+    <div class="card" id="set-sources"></div>
+    <h2>Données</h2>
+    <div class="card">
+      <button class="row-btn" id="mark-all">Tout marquer comme lu</button>
+      <button class="row-btn danger" id="reset">Réinitialiser les réglages</button>
+    </div>
+    <p class="hint">Cours issus de Yahoo Finance via yfinance (non officiel, usage personnel), en différé, clôture quotidienne. Ce n'est pas un outil de trading.</p>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="news" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>
+  <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8" /></svg><span>Marchés</span></button>
+  <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg><span>Suivis</span></button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span></button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>

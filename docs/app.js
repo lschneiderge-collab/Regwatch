@@ -1,0 +1,251 @@
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'regwatch.v1';
+const PAGE = 40;
+
+/* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news'};
+let st;
+try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+
+const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, status = null;
+
+const zoneOn = z => !st.zones || st.zones.includes(z);
+const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
+
+/* ---------- chargement des données ---------- */
+async function getJSON(name) {
+  const r = await fetch(`data/${name}.json?t=${Date.now()}`, {cache: 'no-store'});
+  if (!r.ok) throw new Error(name);
+  return r.json();
+}
+async function load() {
+  $('#refresh').classList.add('spin');
+  const [n, m, s] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status')]);
+  if (n.status === 'fulfilled') news = n.value;
+  if (m.status === 'fulfilled') markets = m.value;
+  if (s.status === 'fulfilled') status = s.value;
+  if (!st.zones) st.zones = Object.keys(news.zones || {});
+  if (!st.lastSeen && news.updated) { st.lastSeen = news.updated; persist(); }
+  const since = st.lastSeen;
+  ui.newCount = since ? news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id]).length : 0;
+  $('#refresh').classList.remove('spin');
+  render();
+}
+
+/* ---------- utilitaires d'affichage ---------- */
+const rel = iso => {
+  if (!iso) return '—';
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 60) return `il y a ${Math.max(m, 1)} min`;
+  if (m < 1440) return `il y a ${Math.round(m / 60)} h`;
+  return new Date(iso).toLocaleDateString('fr-CH', {day: 'numeric', month: 'short'});
+};
+const dayLabel = iso => {
+  const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (diff <= 0) return "Aujourd'hui";
+  if (diff === 1) return 'Hier';
+  return d.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long'});
+};
+const fmtNum = (v, unit) => {
+  const d = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 10 ? 2 : 4;
+  return v.toLocaleString('fr-CH', {minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d}) + (unit ? ' ' + unit : '');
+};
+const fmtPct = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toLocaleString('fr-CH', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' %';
+const cls = v => v == null || v === 0 ? 'flat' : v > 0 ? 'up' : 'down';
+const starSVG = '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+
+const chips = (el, list, active, attr) => {
+  $(el).innerHTML = list.map(([id, label, n]) =>
+    `<button class="chip${id === active ? ' on' : ''}" data-${attr}="${esc(id)}">${esc(label)}${n != null ? `<span class="n">${n}</span>` : ''}</button>`).join('');
+};
+
+/* ---------- Veille ---------- */
+function newsFiltered(ignoreCat) {
+  const q = ui.q.trim().toLowerCase();
+  return news.items.filter(i =>
+    zoneOn(i.z) &&
+    (ui.nZone === 'all' || i.z === ui.nZone) &&
+    (ignoreCat || ui.nCat === 'all' || i.c.includes(ui.nCat)) &&
+    !i.c.every(c => st.hiddenCats.includes(c)) &&
+    (st.mode === 'all' || st.mode === 'unread' ? (st.mode !== 'unread' || !st.read[i.id]) : i.ty === st.mode) &&
+    (!q || (i.t + ' ' + i.s + ' ' + i.sn).toLowerCase().includes(q)));
+}
+function itemHTML(i) {
+  const read = st.read[i.id], saved = st.saved[i.id];
+  return `<a class="item${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
+    <div class="it-h">${read ? '' : '<span class="dot" aria-label="non lu"></span>'}<span class="z">${esc(i.z)}</span><span class="src">${esc(i.sn)}</span><span>· ${esc(rel(i.d))}</span></div>
+    <p class="it-t">${esc(i.t)}</p>${i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}
+    <div class="tags">${i.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div>
+    <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button></a>`;
+}
+function grouped(items) {
+  let last = '', out = '';
+  for (const i of items) {
+    const d = dayLabel(i.d);
+    if (d !== last) { out += `<p class="day">${esc(d)}</p>`; last = d; }
+    out += itemHTML(i);
+  }
+  return out;
+}
+function renderNews() {
+  const zones = Object.entries(news.zones || {}).filter(([z]) => zoneOn(z));
+  chips('#news-zones', [['all', 'Toutes zones'], ...zones.map(([z, l]) => [z, l])], ui.nZone, 'nzone');
+  const base = newsFiltered(true);
+  const cats = news.categories.filter(c => !st.hiddenCats.includes(c.id))
+    .map(c => [c.id, c.label, base.filter(i => i.c.includes(c.id)).length]).filter(c => c[2] > 0);
+  chips('#news-cats', [['all', 'Toutes catégories', base.length], ...cats], ui.nCat, 'ncat');
+  document.querySelectorAll('#news-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mode));
+  const list = newsFiltered(false);
+  $('#news-list').innerHTML = !news.items.length
+    ? '<p class="empty">Aucune donnée pour l’instant.<br>La première collecte GitHub Actions remplit cette liste.</p>'
+    : !list.length ? '<p class="empty">Rien ne correspond à ces filtres.</p>'
+    : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '');
+}
+
+/* ---------- Marchés ---------- */
+const sparkPath = (h, w, hgt, pad = 2) => {
+  const min = Math.min(...h), max = Math.max(...h), r = max - min || 1;
+  return h.map((v, k) => `${k ? 'L' : 'M'}${(pad + k * (w - 2 * pad) / (h.length - 1)).toFixed(1)},${(pad + (1 - (v - min) / r) * (hgt - 2 * pad)).toFixed(1)}`).join('');
+};
+const periodSlice = (h, p) => ({d1: h.slice(-22), w1: h.slice(-22), m1: h.slice(-22), ytd: h.slice(-(new Date().getMonth() * 21 + new Date().getDate())), y1: h})[p] || h;
+function marketsFiltered() {
+  return markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone) && (ui.mCat === 'all' || i.cat === ui.mCat));
+}
+function renderMarkets() {
+  const zones = Object.entries(news.zones || {}).filter(([z]) => zoneOn(z) && markets.items.some(i => i.zone === z));
+  chips('#mk-zones', [['all', 'Toutes zones'], ...zones], ui.mZone, 'mzone');
+  const inZone = markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone));
+  chips('#mk-cats', [['all', 'Tout'], ...Object.entries(markets.categories).filter(([c]) => inZone.some(i => i.cat === c))], ui.mCat, 'mcat');
+  document.querySelectorAll('#mk-period button').forEach(b => b.classList.toggle('on', b.dataset.v === st.period));
+  const p = st.period, list = marketsFiltered();
+  if (!list.length) { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = '<p class="empty">Aucun cours disponible.</p>'; return; }
+  const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
+  const mv = (lab, i) => i ? `<div class="mv"><div class="l">${lab}</div><div class="nm">${esc(i.n)}</div><div class="v ${cls(i[p])}-t">${esc(fmtPct(i[p]))}</div></div>` : '';
+  const ups = ranked.filter(i => i[p] > 0).length;
+  $('#mk-movers').innerHTML = `<div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
+    <div class="mv"><div class="l">En hausse</div><div class="v">${ups} / ${ranked.length}</div></div>
+    <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(list[0].at)}</div></div></div>`;
+  let out = '', last = '';
+  const order = Object.keys(markets.categories);
+  for (const i of [...list].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat))) {
+    if (i.cat !== last && ui.mCat === 'all') { out += `<p class="grp">${esc(markets.categories[i.cat] || i.cat)}</p>`; last = i.cat; }
+    const h = periodSlice(i.h, p), open = ui.open === i.s;
+    out += `<div class="mk"><button class="mk-row" data-open="${esc(i.s)}" aria-expanded="${open}">
+      <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)}</div></div>
+      <svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(h, 64, 28)}" fill="none" stroke="var(--${h[h.length - 1] >= h[0] ? 'up' : 'down'})" stroke-width="1.6"/></svg>
+      <div class="mk-v"><div class="mk-p">${esc(fmtNum(i.p, i.unit))}</div><span class="pct ${cls(i[p])}">${esc(fmtPct(i[p]))}</span></div></button>
+      ${open ? `<div class="mk-detail"><div class="fig" id="chart" data-s="${esc(i.s)}"></div>
+        <div class="stats">${[['1J', 'd1'], ['1S', 'w1'], ['1M', 'm1'], ['YTD', 'ytd'], ['1A', 'y1']].map(([l, k]) => `<div>${l}<b class="${cls(i[k])}-t">${esc(fmtPct(i[k]))}</b></div>`).join('')}</div></div>` : ''}</div>`;
+  }
+  $('#mk-list').innerHTML = out;
+  drawChart();
+}
+let chartRO;
+function drawChart() {
+  const box = $('#chart');
+  if (chartRO) chartRO.disconnect();
+  if (!box) return;
+  const i = markets.items.find(x => x.s === box.dataset.s);
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight, h = periodSlice(i.h, st.period === 'd1' || st.period === 'w1' ? 'm1' : st.period);
+    if (!W || h.length < 2) return;
+    const min = Math.min(...h), max = Math.max(...h), col = h[h.length - 1] >= h[0] ? 'var(--up)' : 'var(--down)';
+    const line = sparkPath(h, W, H - 18, 4);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="${line}L${W - 4},${H - 18}L4,${H - 18}Z" fill="${col}" opacity=".12"/>
+      <path d="${line}" fill="none" stroke="${col}" stroke-width="2"/>
+      <text x="4" y="${H - 3}" font-size="11" fill="var(--muted)">min ${esc(fmtNum(min))}</text>
+      <text x="${W - 4}" y="${H - 3}" font-size="11" fill="var(--muted)" text-anchor="end">max ${esc(fmtNum(max))}</text></svg>`;
+  };
+  chartRO = new ResizeObserver(draw); chartRO.observe(box);
+}
+
+/* ---------- Suivis ---------- */
+function renderSaved() {
+  const items = Object.values(st.saved).sort((a, b) => b.d.localeCompare(a.d));
+  $('#saved-list').innerHTML = items.length ? grouped(items)
+    : '<p class="empty">Touche l’étoile d’une publication pour la garder ici, même après sa sortie de la veille.</p>';
+}
+
+/* ---------- Réglages ---------- */
+const toggle = (key, label, sub, on) => `<label class="tg"><span>${esc(label)}${sub ? `<small>${sub}</small>` : ''}</span>
+  <span class="sw"><input type="checkbox" data-${key} ${on ? 'checked' : ''}><i></i></span></label>`;
+function renderSettings() {
+  $('#set-zones').innerHTML = Object.entries(news.zones || {}).map(([z, l]) => toggle(`zone="${esc(z)}"`, l, '', zoneOn(z))).join('') || '<p class="hint" style="padding:14px">Disponible après la première collecte.</p>';
+  $('#set-cats').innerHTML = news.categories.map(c => toggle(`cat="${esc(c.id)}"`, c.label, '', !st.hiddenCats.includes(c.id))).join('');
+  if (status) {
+    const ok = status.feeds.filter(f => f.ok).length, m = status.markets || {};
+    $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · vérifié ${rel(status.updated)}`;
+    $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
+      `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(f.err)}</small></span><span class="${f.ok ? 'ok' : 'ko'}">${f.ok ? 'OK' : 'Échec'}</span></div>`).join('');
+  } else $('#src-summary').textContent = 'État des sources disponible après la première collecte.';
+}
+
+/* ---------- rendu global ---------- */
+const titles = {news: 'Veille', markets: 'Marchés', saved: 'Suivis', settings: 'Réglages'};
+function render() {
+  const tab = st.tab;
+  for (const t of Object.keys(titles)) $('#v-' + t).hidden = t !== tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#title').textContent = titles[tab];
+  const upd = tab === 'markets' ? markets.updated : news.updated;
+  $('#meta').textContent = upd ? `Mis à jour ${rel(upd)}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
+  $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
+  ({news: renderNews, markets: renderMarkets, saved: renderSaved, settings: renderSettings})[tab]();
+}
+
+/* ---------- interactions ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.star) {
+    e.preventDefault(); e.stopPropagation();
+    const item = news.items.find(i => i.id === d.star) || st.saved[d.star];
+    if (st.saved[d.star]) delete st.saved[d.star]; else st.saved[d.star] = item;
+    persist(); render(); return;
+  }
+  if (t.matches('a.item')) { st.read[d.id] = Date.now(); persist(); setTimeout(render, 300); return; }
+  if (d.tab) {
+    if (st.tab === 'news' && d.tab !== 'news') { st.lastSeen = news.updated; ui.newCount = 0; }
+    st.tab = d.tab; persist(); render(); scrollTo(0, 0); return;
+  }
+  if (d.nzone) { ui.nZone = d.nzone; ui.nCat = 'all'; ui.limit = PAGE; render(); return; }
+  if (d.ncat) { ui.nCat = d.ncat; ui.limit = PAGE; render(); return; }
+  if (d.mzone) { ui.mZone = d.mzone; ui.mCat = 'all'; render(); return; }
+  if (d.mcat) { ui.mCat = d.mcat; render(); return; }
+  if (d.open) { ui.open = ui.open === d.open ? null : d.open; render(); return; }
+  if (t.closest('#news-mode')) { st.mode = d.v; ui.limit = PAGE; persist(); render(); return; }
+  if (t.closest('#mk-period')) { st.period = d.v; persist(); render(); return; }
+  if (t.id === 'more') { ui.limit += PAGE; render(); return; }
+  if (t.id === 'refresh') { load(); return; }
+  if (t.id === 'mark-all') { for (const i of news.items) st.read[i.id] = 1; ui.newCount = 0; persist(); t.textContent = 'Tout est marqué comme lu'; return; }
+  if (t.id === 'reset') { const saved = st.saved; st = {...defaults, saved, zones: Object.keys(news.zones || {})}; persist(); render(); }
+});
+document.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if (d.zone) {
+    const z = new Set(st.zones); e.target.checked ? z.add(d.zone) : z.delete(d.zone); st.zones = [...z];
+    ui.nZone = ui.mZone = 'all';
+  }
+  if (d.cat) {
+    const c = new Set(st.hiddenCats); e.target.checked ? c.delete(d.cat) : c.add(d.cat); st.hiddenCats = [...c];
+  }
+  persist();
+});
+let qTimer;
+$('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = e.target.value; ui.limit = PAGE; renderNews(); }, 150); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+
+/* Nettoyage : on oublie les « lus » de plus de 120 jours */
+const old = Date.now() - 120 * 864e5;
+for (const [k, v] of Object.entries(st.read)) if (v !== 1 && v < old) delete st.read[k];
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+load();
+}

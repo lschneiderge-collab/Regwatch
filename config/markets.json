@@ -1,0 +1,69 @@
+{
+  "_note": "Symboles Yahoo Finance. Ajoute ou retire des lignes librement : zone = filtre d'activation, cat = catégorie affichée.",
+  "categories": {
+    "indices": "Indices actions",
+    "banks": "Banques",
+    "rates": "Taux",
+    "fx": "Devises",
+    "commodities": "Matières premières",
+    "crypto": "Crypto",
+    "vol": "Volatilité"
+  },
+  "instruments": [
+    {"s": "^GSPC", "n": "S&P 500", "cat": "indices", "zone": "US"},
+    {"s": "^IXIC", "n": "Nasdaq Composite", "cat": "indices", "zone": "US"},
+    {"s": "^DJI", "n": "Dow Jones", "cat": "indices", "zone": "US"},
+    {"s": "^STOXX50E", "n": "Euro Stoxx 50", "cat": "indices", "zone": "EU"},
+    {"s": "^GDAXI", "n": "DAX", "cat": "indices", "zone": "EU"},
+    {"s": "^FCHI", "n": "CAC 40", "cat": "indices", "zone": "FR"},
+    {"s": "^SSMI", "n": "SMI", "cat": "indices", "zone": "CH"},
+    {"s": "^FTSE", "n": "FTSE 100", "cat": "indices", "zone": "UK"},
+    {"s": "^N225", "n": "Nikkei 225", "cat": "indices", "zone": "ASIA"},
+    {"s": "^HSI", "n": "Hang Seng", "cat": "indices", "zone": "ASIA"},
+    {"s": "^AXJO", "n": "ASX 200", "cat": "indices", "zone": "ASIA"},
+    {"s": "URTH", "n": "MSCI World (ETF)", "cat": "indices", "zone": "GLOBAL"},
+
+    {"s": "^BKX", "n": "KBW Bank Index", "cat": "banks", "zone": "US"},
+    {"s": "JPM", "n": "JPMorgan Chase", "cat": "banks", "zone": "US"},
+    {"s": "GS", "n": "Goldman Sachs", "cat": "banks", "zone": "US"},
+    {"s": "BAC", "n": "Bank of America", "cat": "banks", "zone": "US"},
+    {"s": "EXV1.DE", "n": "Stoxx Europe 600 Banks (ETF)", "cat": "banks", "zone": "EU"},
+    {"s": "DBK.DE", "n": "Deutsche Bank", "cat": "banks", "zone": "EU"},
+    {"s": "SAN.MC", "n": "Santander", "cat": "banks", "zone": "EU"},
+    {"s": "BNP.PA", "n": "BNP Paribas", "cat": "banks", "zone": "FR"},
+    {"s": "GLE.PA", "n": "Société Générale", "cat": "banks", "zone": "FR"},
+    {"s": "UBSG.SW", "n": "UBS", "cat": "banks", "zone": "CH"},
+    {"s": "JBAXY", "n": "Julius Bär (ADR)", "cat": "banks", "zone": "CH"},
+    {"s": "HSBA.L", "n": "HSBC", "cat": "banks", "zone": "UK"},
+    {"s": "BARC.L", "n": "Barclays", "cat": "banks", "zone": "UK"},
+    {"s": "8306.T", "n": "Mitsubishi UFJ", "cat": "banks", "zone": "ASIA"},
+    {"s": "D05.SI", "n": "DBS", "cat": "banks", "zone": "ASIA"},
+
+    {"s": "^IRX", "n": "US T-Bill 13 sem.", "cat": "rates", "zone": "US", "unit": "%"},
+    {"s": "^FVX", "n": "US Treasury 5 ans", "cat": "rates", "zone": "US", "unit": "%"},
+    {"s": "^TNX", "n": "US Treasury 10 ans", "cat": "rates", "zone": "US", "unit": "%"},
+    {"s": "^TYX", "n": "US Treasury 30 ans", "cat": "rates", "zone": "US", "unit": "%"},
+
+    {"s": "EURUSD=X", "n": "EUR/USD", "cat": "fx", "zone": "EU"},
+    {"s": "EURCHF=X", "n": "EUR/CHF", "cat": "fx", "zone": "CH"},
+    {"s": "USDCHF=X", "n": "USD/CHF", "cat": "fx", "zone": "CH"},
+    {"s": "GBPUSD=X", "n": "GBP/USD", "cat": "fx", "zone": "UK"},
+    {"s": "USDJPY=X", "n": "USD/JPY", "cat": "fx", "zone": "ASIA"},
+    {"s": "USDCNY=X", "n": "USD/CNY", "cat": "fx", "zone": "ASIA"},
+    {"s": "DX-Y.NYB", "n": "Dollar Index", "cat": "fx", "zone": "GLOBAL"},
+
+    {"s": "GC=F", "n": "Or", "cat": "commodities", "zone": "GLOBAL"},
+    {"s": "SI=F", "n": "Argent", "cat": "commodities", "zone": "GLOBAL"},
+    {"s": "CL=F", "n": "Pétrole WTI", "cat": "commodities", "zone": "GLOBAL"},
+    {"s": "BZ=F", "n": "Pétrole Brent", "cat": "commodities", "zone": "GLOBAL"},
+    {"s": "NG=F", "n": "Gaz naturel", "cat": "commodities", "zone": "GLOBAL"},
+    {"s": "HG=F", "n": "Cuivre", "cat": "commodities", "zone": "GLOBAL"},
+
+    {"s": "BTC-USD", "n": "Bitcoin", "cat": "crypto", "zone": "GLOBAL"},
+    {"s": "ETH-USD", "n": "Ether", "cat": "crypto", "zone": "GLOBAL"},
+    {"s": "SOL-USD", "n": "Solana", "cat": "crypto", "zone": "GLOBAL"},
+
+    {"s": "^VIX", "n": "VIX", "cat": "vol", "zone": "US"},
+    {"s": "^V2TX", "n": "VStoxx", "cat": "vol", "zone": "EU"}
+  ]
+}

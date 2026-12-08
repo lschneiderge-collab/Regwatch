@@ -1,0 +1,58 @@
+{
+  "_note": "Flux RSS des régulateurs. 'official' = source du régulateur ; 'press' = recherche Google News (filet de sécurité quand un régulateur n'a pas de flux). Les URL marquées verify:true n'ont pas pu être testées : le fichier docs/data/status.json indique après chaque collecte lesquelles fonctionnent.",
+  "zones": {
+    "GLOBAL": "International",
+    "EU": "Union européenne",
+    "CH": "Suisse",
+    "FR": "France",
+    "UK": "Royaume-Uni",
+    "US": "États-Unis",
+    "ASIA": "Asie-Pacifique"
+  },
+  "sources": [
+    {"id": "bcbs", "name": "BRI – Comité de Bâle", "zone": "GLOBAL", "type": "official", "url": "https://www.bis.org/doclist/bcbs_publications.rss"},
+    {"id": "bis-press", "name": "BRI – Communiqués", "zone": "GLOBAL", "type": "official", "url": "https://www.bis.org/doclist/all_pressrels.rss"},
+    {"id": "fsb", "name": "Financial Stability Board", "zone": "GLOBAL", "type": "official", "url": "https://www.fsb.org/feed/", "verify": true},
+    {"id": "imf", "name": "FMI", "zone": "GLOBAL", "type": "official", "url": "https://www.imf.org/en/News/RSS?Language=ENG", "verify": true},
+    {"id": "fatf-news", "name": "GAFI (presse)", "zone": "GLOBAL", "type": "press", "url": "https://news.google.com/rss/search?q=FATF+OR+GAFI+money+laundering&hl=en&gl=US&ceid=US:en"},
+    {"id": "iosco-news", "name": "IOSCO (presse)", "zone": "GLOBAL", "type": "press", "url": "https://news.google.com/rss/search?q=IOSCO&hl=en&gl=US&ceid=US:en"},
+
+    {"id": "ecb", "name": "BCE – Communiqués", "zone": "EU", "type": "official", "url": "https://www.ecb.europa.eu/rss/press.html"},
+    {"id": "ssm", "name": "BCE – Supervision bancaire", "zone": "EU", "type": "official", "url": "https://www.bankingsupervision.europa.eu/rss/press.html", "verify": true},
+    {"id": "eba", "name": "EBA", "zone": "EU", "type": "official", "url": "https://www.eba.europa.eu/rss.xml", "verify": true},
+    {"id": "esma", "name": "ESMA", "zone": "EU", "type": "official", "url": "https://www.esma.europa.eu/rss.xml", "verify": true},
+    {"id": "eu-news", "name": "EBA / ESMA / EIOPA (presse)", "zone": "EU", "type": "press", "url": "https://news.google.com/rss/search?q=EBA+OR+ESMA+OR+EIOPA+regulation&hl=en&gl=GB&ceid=GB:en"},
+
+    {"id": "finma", "name": "FINMA", "zone": "CH", "type": "official", "url": "https://www.finma.ch/fr/rss/news/", "verify": true},
+    {"id": "snb", "name": "BNS", "zone": "CH", "type": "official", "url": "https://www.snb.ch/public/fr/rss/pressrel", "verify": true},
+    {"id": "ch-news", "name": "FINMA / BNS (presse)", "zone": "CH", "type": "press", "url": "https://news.google.com/rss/search?q=FINMA+OR+%22Banque+nationale+suisse%22&hl=fr&gl=CH&ceid=CH:fr"},
+
+    {"id": "amf", "name": "AMF", "zone": "FR", "type": "official", "url": "https://www.amf-france.org/fr/flux-rss/display/21", "verify": true},
+    {"id": "fr-news", "name": "AMF / ACPR (presse)", "zone": "FR", "type": "press", "url": "https://news.google.com/rss/search?q=AMF+OR+ACPR+r%C3%A9glementation&hl=fr&gl=FR&ceid=FR:fr"},
+
+    {"id": "fca", "name": "FCA", "zone": "UK", "type": "official", "url": "https://www.fca.org.uk/news/rss.xml", "verify": true},
+    {"id": "boe", "name": "Bank of England", "zone": "UK", "type": "official", "url": "https://www.bankofengland.co.uk/rss/news", "verify": true},
+    {"id": "pra", "name": "PRA – Publications", "zone": "UK", "type": "official", "url": "https://www.bankofengland.co.uk/rss/prudential-regulation-publications", "verify": true},
+
+    {"id": "fed", "name": "Fed – Réglementation bancaire", "zone": "US", "type": "official", "url": "https://www.federalreserve.gov/feeds/press_bcreg.xml"},
+    {"id": "fed-mp", "name": "Fed – Politique monétaire", "zone": "US", "type": "official", "url": "https://www.federalreserve.gov/feeds/press_monetary.xml"},
+    {"id": "sec", "name": "SEC", "zone": "US", "type": "official", "url": "https://www.sec.gov/news/pressreleases.rss", "verify": true},
+    {"id": "fdic", "name": "FDIC", "zone": "US", "type": "official", "url": "https://www.fdic.gov/news/press-releases/rss.xml", "verify": true},
+    {"id": "us-news", "name": "OCC / CFTC (presse)", "zone": "US", "type": "press", "url": "https://news.google.com/rss/search?q=OCC+OR+CFTC+bank+regulation&hl=en&gl=US&ceid=US:en"},
+
+    {"id": "rba", "name": "Reserve Bank of Australia", "zone": "ASIA", "type": "official", "url": "https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "verify": true},
+    {"id": "asia-news", "name": "MAS / HKMA / JFSA (presse)", "zone": "ASIA", "type": "press", "url": "https://news.google.com/rss/search?q=MAS+OR+HKMA+OR+JFSA+regulation&hl=en&gl=SG&ceid=SG:en"}
+  ],
+  "categories": [
+    {"id": "prudential", "label": "Prudentiel & Bâle", "keywords": ["basel", "bâle", "capital requirement", "fonds propres", "crr", "crd", "liquidity", "liquidité", "lcr", "nsfr", "leverage", "stress test", "pillar", "pilier", "irrbb", "solvency", "prudential", "prudentiel", "srep", "too big to fail"]},
+    {"id": "aml", "label": "LBC-FT & Sanctions", "keywords": ["money laundering", "blanchiment", "aml", "cft", "terrorist financing", "fatf", "gafi", "kyc", "sanction", "embargo", "ofac", "beneficial owner"]},
+    {"id": "markets", "label": "Marchés & MiFID", "keywords": ["mifid", "mifir", "emir", "market abuse", "abus de marché", "derivative", "dérivé", "trading", "clearing", "short selling", "benchmark", "ipo", "prospectus", "securities", "fund", "fonds", "ucits", "aifmd", "etf"]},
+    {"id": "crypto", "label": "Crypto & Digital", "keywords": ["crypto", "mica", "stablecoin", "bitcoin", "blockchain", "dlt", "token", "cbdc", "digital euro", "euro numérique", "artificial intelligence", "intelligence artificielle", " ai "]},
+    {"id": "cyber", "label": "Cyber & Risque opérationnel", "keywords": ["dora", "cyber", "operational resilience", "résilience opérationnelle", "outsourcing", "externalisation", "ict", "cloud", "fraud", "fraude"]},
+    {"id": "esg", "label": "ESG & Climat", "keywords": ["climate", "climat", "esg", "sustainab", "durab", "sfdr", "taxonomy", "taxonomie", "greenwashing", "csrd", "transition"]},
+    {"id": "enforcement", "label": "Sanctions & Enforcement", "keywords": ["fine", "amende", "penalty", "pénalité", "enforcement", "charges", "settles", "charged", "fraud charges", "commission des sanctions", "ban", "interdiction", "cease"]},
+    {"id": "monetary", "label": "Politique monétaire", "keywords": ["monetary policy", "politique monétaire", "interest rate", "taux directeur", "fomc", "rate decision", "inflation", "policy rate", "governing council"]},
+    {"id": "resolution", "label": "Résolution & Stabilité", "keywords": ["resolution", "résolution", "financial stability", "stabilité financière", "systemic", "systémique", "bail-in", "deposit insurance", "garantie des dépôts", "bank failure", "recovery plan"]},
+    {"id": "consumer", "label": "Clients & Paiements", "keywords": ["consumer", "consommateur", "investor protection", "protection des investisseurs", "payment", "paiement", "psd", "mortgage", "hypothèque", "retail", "conduct", "fair value"]}
+  ]
+}
