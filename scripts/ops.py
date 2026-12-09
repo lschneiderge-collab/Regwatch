@@ -144,13 +144,18 @@ def _snb(cube: str, want: str) -> list[tuple[str, float]]:
     """Cube du portail de données de la BNS ; `want` = valeur de la colonne de dimension recherchée."""
     r = _get(f"https://data.snb.ch/api/cube/{cube}/data/csv/en")
     lines = [l for l in r.text.splitlines() if l.count(";") >= 2]
-    out = []
+    out, dims = [], set()
     for row in csv.reader(lines, delimiter=";"):
-        if len(row) >= 3 and row[1].strip('"') == want and row[2].strip('"'):
+        if len(row) < 3:
+            continue
+        dims.add(row[1].strip('"'))
+        if row[1].strip('"') == want and row[2].strip('"'):
             try:
                 out.append((row[0].strip('"'), float(row[2].strip('"'))))
             except ValueError:
                 continue
+    if not out:
+        raise ValueError(f"{cube}/{want} introuvable, dimensions : {sorted(dims)[:15]}")
     return sorted(out)[-70:]
 
 
@@ -160,9 +165,9 @@ RATES = [
     ("sofr", "SOFR (repo au jour le jour en dollar)", "ref", lambda: _nyfed("secured/sofr")),
     ("effr", "Fed funds effectif (EFFR)", "ref", lambda: _nyfed("unsecured/effr")),
     ("sonia", "SONIA (au jour le jour en livre)", "ref", lambda: _boe("IUDSOIA")),
-    ("saron", "SARON (repo au jour le jour en franc)", "ref", lambda: _snb("zirepo", "SARON")),
+    ("saron", "SARON (repo au jour le jour en franc)", "ref", lambda: _snb("snbgwdzid", "SARON")),
     ("dfr", "BCE – taux de la facilité de dépôt", "policy", lambda: _ecb("FM/D.U2.EUR.4F.KR.DFR.LEV")),
-    ("snb", "BNS – taux directeur", "policy", lambda: _snb("snboffzisa", "LZ")),
+    ("snb", "BNS – taux directeur", "policy", lambda: _snb("snbgwdzid", "LZ")),
 ]
 ECB_FX = ["USD", "CHF", "GBP", "JPY", "CNY", "SEK", "NOK", "PLN"]
 
