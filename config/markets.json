@@ -281,8 +281,8 @@
       "zone": "EU"
     },
     {
-      "s": "USDCNH=X",
-      "n": "USD/CNH (offshore)",
+      "s": "CNHUSD=X",
+      "n": "CNH/USD (offshore, inversé)",
       "cat": "fx",
       "zone": "ASIA"
     },

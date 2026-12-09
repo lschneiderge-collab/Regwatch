@@ -85,6 +85,20 @@ class GitHubModels:
     def available(self) -> str | None:
         return None if self.token else "jeton GITHUB_TOKEN absent (lancer depuis GitHub Actions)"
 
+    def _post(self, body: dict) -> requests.Response:
+        """POST qui suit les redirections en restant un POST (requests les transforme en GET)."""
+        url = GITHUB_MODELS_URL
+        headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+                   "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}
+        for _ in range(4):
+            r = requests.post(url, json=body, headers=headers, timeout=120, allow_redirects=False)
+            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                url = requests.compat.urljoin(url, r.headers["location"])
+                self.redirected = url
+                continue
+            return r
+        return r
+
     def ask(self, system: str, user: str, schema: dict) -> tuple[list[dict], dict]:
         for model in list(self.models):
             body = {
@@ -95,8 +109,7 @@ class GitHubModels:
                                     "json_schema": {"name": "analyse", "strict": True, "schema": schema}},
             }
             for attempt in range(2):
-                r = requests.post(GITHUB_MODELS_URL, json=body, timeout=120, headers={
-                    "Authorization": f"Bearer {self.token}", "Accept": "application/json"})
+                r = self._post(body)
                 if r.status_code == 400 and "response_format" in body and attempt == 0:
                     body["response_format"] = {"type": "json_object"}  # modèle sans schéma strict
                     continue
@@ -113,7 +126,7 @@ class GitHubModels:
             try:
                 data = r.json()
             except ValueError:
-                raise ValueError(f"réponse non JSON (HTTP {r.status_code}, {r.headers.get('content-type')}) : {r.text[:200]!r}")
+                raise ValueError(f"réponse non JSON (HTTP {r.status_code}, {r.headers.get('content-type')}, url {r.url}, redirigé {getattr(self, 'redirected', None)}) : {r.text[:200]!r}")
             self.name = model
             usage = data.get("usage") or {}
             content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
