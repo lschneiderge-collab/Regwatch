@@ -221,6 +221,17 @@ def fund_ter(symbol: str) -> float | None:
     return round(pct, 3) if 0 < pct < 5 else None
 
 
+def check_link(url: str) -> int | None:
+    """Code HTTP de la fiche produit (403 = site qui refuse les robots, souvent valide dans un navigateur)."""
+    try:
+        r = requests.get(url, timeout=20, allow_redirects=True, headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1",
+            "Accept-Language": "fr-CH,fr;q=0.9,en;q=0.8"})
+        return r.status_code
+    except requests.RequestException:
+        return None
+
+
 def update_funds() -> dict:
     import numpy as np
     import yfinance as yf
@@ -277,8 +288,15 @@ def update_funds() -> dict:
         else:
             ter_at = None
 
+        old = previous.get(f["s"], {})
+        if f.get("doc") and old.get("doc") == f["doc"] and old.get("doc_at", "") >= (NOW - timedelta(days=7)).date().isoformat():
+            doc_ok, doc_at = old.get("doc_ok"), old["doc_at"]
+        else:
+            doc_ok, doc_at = (check_link(f["doc"]) if f.get("doc") else None), NOW.date().isoformat()
+
         rows.append({
             **f,
+            "doc_ok": doc_ok, "doc_at": doc_at,
             "ter": ter, "ter_src": ter_src, "ter_at": ter_at,
             "p": round(last, 4), "at": end.strftime("%Y-%m-%d"),
             "m1": round(back(months=1) * 100, 2) if back(months=1) is not None else None,
@@ -300,7 +318,8 @@ def update_funds() -> dict:
         "categories": cfg["categories"],
         "items": rows,
     })
-    return {"ok": True, "n": len(rows), "failed": failed}
+    bad_docs = [r["s"] for r in rows if r.get("doc") and r.get("doc_ok") not in (200, 403)]
+    return {"ok": True, "n": len(rows), "failed": failed, "bad_docs": bad_docs}
 
 
 def main() -> int:

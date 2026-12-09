@@ -153,3 +153,9 @@ h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:26px 0 6px}
 .prio.p2{background:light-dark(#f6d8b8,#4a3520);color:light-dark(#7a3d00,#ffc58a)}
 .it-s.ai{-webkit-line-clamp:4;color:var(--ink);opacity:.85}
 .seg button{font-size:13.5px}
+
+.stale{color:var(--down);font-weight:600;margin-left:4px}
+.docs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.docs .btn{display:block;text-align:center;padding:11px 12px;border-radius:10px;background:var(--red);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.docs .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
+.hint.warn{color:var(--down)}

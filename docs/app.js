@@ -39,6 +39,14 @@ async function load() {
 }
 
 /* ---------- utilitaires d'affichage ---------- */
+const stamp = iso => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'})} à ${d.toLocaleTimeString('fr-CH', {hour: '2-digit', minute: '2-digit'})}`;
+};
+const day = ymd => ymd ? new Date(ymd + 'T12:00:00').toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}) : '—';
+const lastAt = items => items.reduce((m, i) => i.at && i.at > m ? i.at : m, '');
+const staleTag = (i, ref) => i.at && ref && (new Date(ref) - new Date(i.at)) / 864e5 > 3 ? `<span class="stale">cours du ${esc(day(i.at))}</span>` : '';
 const rel = iso => {
   if (!iso) return '—';
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -174,14 +182,14 @@ function renderMarkets() {
   const ups = ranked.filter(i => i[p] > 0).length;
   $('#mk-movers').innerHTML = `<div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
     <div class="mv"><div class="l">En hausse</div><div class="v">${ups} / ${ranked.length}</div></div>
-    <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(list[0].at)}</div></div></div>`;
+    <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(day(lastAt(list)))}</div></div></div>`;
   let out = '', last = '';
   const order = Object.keys(markets.categories);
   for (const i of [...list].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat))) {
     if (i.cat !== last && ui.mCat === 'all') { out += `<p class="grp">${esc(markets.categories[i.cat] || i.cat)}</p>`; last = i.cat; }
     const h = periodSlice(i.h, p), open = ui.open === i.s;
     out += `<div class="mk"><button class="mk-row" data-open="${esc(i.s)}" aria-expanded="${open}">
-      <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)}</div></div>
+      <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)} ${staleTag(i, lastAt(markets.items))}</div></div>
       <svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(h, 64, 28)}" fill="none" stroke="var(--${h[h.length - 1] >= h[0] ? 'up' : 'down'})" stroke-width="1.6"/></svg>
       <div class="mk-v"><div class="mk-p">${esc(fmtNum(i.p, i.unit))}</div><span class="pct ${cls(i[p])}">${esc(fmtPct(i[p]))}</span></div></button>
       ${open ? `<div class="mk-detail"><div class="fig" id="chart" data-s="${esc(i.s)}"></div>
@@ -240,11 +248,14 @@ function renderFunds() {
       ['Frais (TER)', f.ter == null ? 'n.d.' : fmtTer(f.ter).replace('TER ', '') + (f.ter_src ? ' · ' + f.ter_src : ''), null]];
     return `<div class="mk"><button class="fd-row" data-fopen="${esc(f.s)}" aria-expanded="${open}">
       <span class="rk">${rank ?? '–'}</span>
-      <div><div class="fd-n">${esc(f.n)}</div><div class="fd-s"><span>${esc(f.s)}</span><span>${esc(f.type)} · ${esc(f.dom)} · ${esc(f.cur)}</span><span class="ter ${terCls(f.ter)}">${esc(fmtTer(f.ter))}</span></div></div>
+      <div><div class="fd-n">${esc(f.n)}</div><div class="fd-s"><span>${esc(f.s)}</span><span>${esc(f.type)} · ${esc(f.dom)} · ${esc(f.cur)}</span><span class="ter ${terCls(f.ter)}">${esc(fmtTer(f.ter))}</span>${staleTag(f, lastAt(funds.items))}</div></div>
       <div class="fd-v"><b class="${k === 'ter' || k === 'rr3' ? '' : cls(f[k]) + '-t'}">${f[k] == null ? '—' : esc(val(f))}</b><small>${esc(sortLabel(k))}</small></div></button>
       ${open ? `<div class="mk-detail"><div class="fig" id="fchart" data-s="${esc(f.s)}"></div>
         <div class="kv">${kv.map(([l, v, n]) => `<div>${esc(l)}<b class="${n == null ? '' : cls(n) + '-t'}">${esc(v)}</b></div>`).join('')}</div>
-        <p class="hint" style="margin-top:8px">Cours du ${esc(f.at)} · historique 5 ans hebdomadaire · ${esc(f.cur)}</p></div>` : ''}</div>`;
+        <div class="docs">${f.doc ? `<a class="btn" href="${esc(f.doc)}" target="_blank" rel="noopener">📄 Fiche produit, DIC, prospectus${f.doc.includes('justetf') ? ' (justETF)' : ' (émetteur)'}</a>` : ''}
+          <a class="btn ghost" href="https://www.google.com/search?q=${encodeURIComponent(`${f.isin || f.s} ${f.n} factsheet pdf`)}" target="_blank" rel="noopener">Rechercher la dernière factsheet</a></div>
+        ${f.doc && f.doc_ok != null && ![200, 403].includes(f.doc_ok) ? '<p class="hint warn">Lien de fiche à vérifier (dernier contrôle en échec) : utilise la recherche.</p>' : ''}
+        <p class="hint" style="margin-top:8px">Cours du ${esc(day(f.at))}${f.isin ? ' · ISIN ' + esc(f.isin) : ''} · historique 5 ans hebdomadaire · ${esc(f.cur)}</p></div>` : ''}</div>`;
   };
   $('#fd-list').innerHTML = ranked.map((f, i) => row(f, i + 1)).join('')
     + (missing.length ? `<p class="grp">Historique insuffisant pour ce critère</p>` + missing.map(f => row(f, null)).join('') : '');
@@ -299,7 +310,8 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#title').textContent = titles[tab];
   const upd = tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : news.updated;
-  $('#meta').textContent = upd ? `Mis à jour ${rel(upd)}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
+  const asOf = tab === 'markets' ? lastAt(markets.items) : tab === 'funds' ? lastAt(funds.items) : '';
+  $('#meta').textContent = upd ? `Actualisé ${stamp(upd)} (${rel(upd)})${asOf ? ` · cours au ${day(asOf)}` : ''}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
   $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
   ({news: renderNews, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
 }

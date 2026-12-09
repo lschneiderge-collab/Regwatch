@@ -1,5 +1,5 @@
 {
-  "_note": "Univers de fonds classé par l'app : Monde, États-Unis, Suisse. s = symbole Yahoo Finance ; ter = frais courants en % saisis depuis la fiche de l'émetteur (null = repris de Yahoo si disponible) ; dom = UCITS (fonds européen distribuable en Suisse/UE), CH (fonds de droit suisse) ou US (en général non accessible aux particuliers européens/suisses) ; cur = devise de cotation, dans laquelle les rendements sont calculés. Les cotations .SW (SIX) donnent des rendements en CHF.",
+  "_note": "Univers de fonds classé par l'app : Monde, États-Unis, Suisse. s = symbole Yahoo Finance ; ter = frais courants en % saisis depuis la fiche de l'émetteur (null = repris de Yahoo si disponible) ; dom = UCITS (fonds européen distribuable en Suisse/UE), CH (fonds de droit suisse) ou US (en général non accessible aux particuliers européens/suisses) ; cur = devise de cotation, dans laquelle les rendements sont calculés. Les cotations .SW (SIX) donnent des rendements en CHF. isin / doc = fiche produit (factsheet, DIC/KID, prospectus) : justETF pour les fonds européens et suisses, site de l'émetteur pour les fonds US ; lien vérifié une fois par semaine par la collecte (doc_ok).",
   "categories": {
     "world": "Actions monde",
     "us": "États-Unis",
@@ -13,7 +13,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": 0.2,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B4L5Y983",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B4L5Y983"
     },
     {
       "s": "VWCE.DE",
@@ -22,7 +24,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00BK5BQT80",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00BK5BQT80"
     },
     {
       "s": "XDWD.DE",
@@ -31,7 +35,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00BJ0KDQ92",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00BJ0KDQ92"
     },
     {
       "s": "SPYI.DE",
@@ -40,7 +46,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B3YLTY66",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B3YLTY66"
     },
     {
       "s": "IUSN.DE",
@@ -49,7 +57,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": 0.35,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00BF4RFH31",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00BF4RFH31"
     },
     {
       "s": "SWDA.SW",
@@ -58,7 +68,9 @@
       "dom": "UCITS",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B4L5Y983",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B4L5Y983"
     },
     {
       "s": "VWRL.SW",
@@ -67,7 +79,9 @@
       "dom": "UCITS",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B3RBWM25",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B3RBWM25"
     },
     {
       "s": "IWDC.SW",
@@ -76,7 +90,9 @@
       "dom": "UCITS",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B8BVCK12",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B8BVCK12"
     },
     {
       "s": "VT",
@@ -85,7 +101,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://investor.vanguard.com/investment-products/etfs/profile/vt"
     },
     {
       "s": "URTH",
@@ -94,7 +111,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.ishares.com/us/products/239696/ishares-msci-world-etf"
     },
     {
       "s": "ACWI",
@@ -103,7 +121,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf"
     },
     {
       "s": "SXR8.DE",
@@ -112,7 +131,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": 0.07,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B5BMR087",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B5BMR087"
     },
     {
       "s": "SPYL.DE",
@@ -121,7 +142,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE000XZSV718",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE000XZSV718"
     },
     {
       "s": "CSSPX.SW",
@@ -130,7 +153,9 @@
       "dom": "UCITS",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B5BMR087",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B5BMR087"
     },
     {
       "s": "EQQQ.DE",
@@ -139,7 +164,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE0032077012",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE0032077012"
     },
     {
       "s": "CSNDX.SW",
@@ -148,7 +175,9 @@
       "dom": "UCITS",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00B53SZB19",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00B53SZB19"
     },
     {
       "s": "ZPRV.DE",
@@ -157,7 +186,9 @@
       "dom": "UCITS",
       "cur": "EUR",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "IE00BSPLC413",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=IE00BSPLC413"
     },
     {
       "s": "VOO",
@@ -166,7 +197,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://investor.vanguard.com/investment-products/etfs/profile/voo"
     },
     {
       "s": "VTI",
@@ -175,7 +207,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://investor.vanguard.com/investment-products/etfs/profile/vti"
     },
     {
       "s": "QQQ",
@@ -184,7 +217,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.invesco.com/qqq-etf/en/home.html"
     },
     {
       "s": "RSP",
@@ -193,7 +227,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.invesco.com/us/financial-products/etfs/product-detail?audienceType=Investor&ticker=RSP"
     },
     {
       "s": "IWM",
@@ -202,7 +237,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf"
     },
     {
       "s": "SCHD",
@@ -211,7 +247,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://www.schwabassetmanagement.com/products/schd"
     },
     {
       "s": "BND",
@@ -220,7 +257,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "doc": "https://investor.vanguard.com/investment-products/etfs/profile/bnd"
     },
     {
       "s": "FCNTX",
@@ -229,7 +267,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "Fonds"
+      "type": "Fonds",
+      "doc": "https://fundresearch.fidelity.com/mutual-funds/summary/316071109"
     },
     {
       "s": "AGTHX",
@@ -238,7 +277,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "Fonds"
+      "type": "Fonds",
+      "doc": "https://www.capitalgroup.com/individual/investments/fund/agthx"
     },
     {
       "s": "PRGFX",
@@ -247,7 +287,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "Fonds"
+      "type": "Fonds",
+      "doc": "https://www.troweprice.com/personal-investing/tools/fund-research/PRGFX"
     },
     {
       "s": "DODGX",
@@ -256,7 +297,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "Fonds"
+      "type": "Fonds",
+      "doc": "https://www.dodgeandcox.com/individual-investor/us/en/funds/us-equity/dodge-cox-stock-fund.html"
     },
     {
       "s": "FBGRX",
@@ -265,7 +307,8 @@
       "dom": "US",
       "cur": "USD",
       "ter": null,
-      "type": "Fonds"
+      "type": "Fonds",
+      "doc": "https://fundresearch.fidelity.com/mutual-funds/summary/316389303"
     },
     {
       "s": "CHSPI.SW",
@@ -274,7 +317,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0237935652",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0237935652"
     },
     {
       "s": "CSSMI.SW",
@@ -283,7 +328,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0008899764",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0008899764"
     },
     {
       "s": "CSSMIM.SW",
@@ -292,7 +339,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0019852802",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0019852802"
     },
     {
       "s": "CHDVD.SW",
@@ -301,7 +350,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0237935637",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0237935637"
     },
     {
       "s": "SPICHA.SW",
@@ -310,7 +361,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0131872431",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0131872431"
     },
     {
       "s": "SRECHA.SW",
@@ -319,7 +372,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0105994401",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0105994401"
     },
     {
       "s": "CSBGC3.SW",
@@ -328,7 +383,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0016999846",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0016999846"
     },
     {
       "s": "CSBGC7.SW",
@@ -337,7 +394,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF"
+      "type": "ETF",
+      "isin": "CH0016999861",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0016999861"
     },
     {
       "s": "ZGLD.SW",
@@ -346,7 +405,9 @@
       "dom": "CH",
       "cur": "CHF",
       "ter": null,
-      "type": "ETF (or)"
+      "type": "ETF (or)",
+      "isin": "CH0139101593",
+      "doc": "https://www.justetf.com/en/etf-profile.html?isin=CH0139101593"
     }
   ]
 }
