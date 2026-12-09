@@ -11,8 +11,8 @@ let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
-const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []};
+const ui = {cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []};
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,10 +25,11 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s, f, c, r, cr] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto')]);
+  const [n, m, s, f, c, r, cr, cp] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto'), getJSON('components')]);
   if (c.status === 'fulfilled') cal = c.value;
   if (r.status === 'fulfilled') rates = r.value;
   if (cr.status === 'fulfilled') crypto = cr.value;
+  if (cp.status === 'fulfilled') comps = cp.value;
   if (f.status === 'fulfilled') funds = f.value;
   if (n.status === 'fulfilled') news = n.value;
   if (m.status === 'fulfilled') markets = m.value;
@@ -288,7 +289,7 @@ function squarify(items, x, y, w, h) {
   }
   return out;
 }
-const SPAN = {indices: {d1: 2, w1: 4, m1: 8, ytd: 25, y1: 25}, crypto: {d1: 6, w1: 15, m1: 30, ytd: 60, y1: 80}};
+const SPAN = {indices: {d1: 2, w1: 4, m1: 8, ytd: 25, y1: 25}, crypto: {d1: 6, w1: 15, m1: 30, ytd: 60, y1: 80}, comp: {d1: 3, w1: 6, m1: 12, ytd: 40, y1: 40}};
 const heat = (v, kind, p) => {
   if (v == null) return 'var(--chip)';
   const t = Math.min(Math.abs(v) / SPAN[kind][p], 1), pct = Math.round(25 + 75 * t);
@@ -302,6 +303,14 @@ function mapData(kind, p) {
     return [{g: '', items: list.map(c => ({k: c.id, w: c.mc, l: c.s, v: c[p === 'ytd' ? 'none' : p], sub: c.n,
       info: [['Cours', '$ ' + fmtNum(c.p)], ['Capitalisation', '$ ' + fmtCap(c.mc)], ['24 h', fmtPct(c.d1)], ['7 j', fmtPct(c.w1)], ['30 j', fmtPct(c.m1)], ['1 an', fmtPct(c.y1)]]}))}];
   }
+  if (kind === 'comp') {
+    const ix = (comps.indices || []).find(x => x.id === ui.cmap);
+    if (!ix) return [];
+    const sec = {};
+    for (const c of ix.items.slice(0, ix.id === 'sp500' ? 150 : 120)) (sec[c.sec] ||= []).push({k: c.s, w: c.mc, l: c.s.replace(/\.(SW|DE|PA|L|HK|AS|MI|MC|BR|HE|IR)$/, ''), v: c[p], sub: c.n,
+      info: [['Société', c.n], ['Symbole', c.s], ['Secteur', c.sec], ['Cours', fmtNum(c.p)], ['Capitalisation', fmtCap(c.mc)], ['1J', fmtPct(c.d1)], ['1S', fmtPct(c.w1)], ['1M', fmtPct(c.m1)], ['YTD', fmtPct(c.ytd)], ['1A', fmtPct(c.y1)], ['Cours du', day(c.at)]]});
+    return Object.entries(sec).map(([g, items]) => ({g, items}));
+  }
   const groups = {};
   for (const i of markets.items) if (i.cat === 'indices' && i.mw) (groups[i.rg] ||= []).push(i);
   return Object.entries(groups).map(([g, l]) => ({g, items: l.sort((a, b) => b.mw - a.mw).map(i => ({k: i.s, w: i.mw, l: i.ct, c: ISO[i.ct] || i.ct.slice(0, 2).toUpperCase(), v: i[p], sub: i.n,
@@ -309,7 +318,7 @@ function mapData(kind, p) {
   })).sort((a, b) => b.items.reduce((s, i) => s + i.w, 0) - a.items.reduce((s, i) => s + i.w, 0));
 }
 function mapHTML(kind) {
-  const p = st.period, W = Math.min(innerWidth - 32, 760), H = Math.round(W * (kind === 'crypto' ? 1.15 : 1.0));
+  const p = st.period, W = Math.min(innerWidth - 32, 760), H = Math.round(W * (kind === 'crypto' ? 1.15 : kind === 'comp' ? 1.3 : 1.0));
   const groups = mapData(kind, p).map(g => ({...g, w: g.items.reduce((s, i) => s + i.w, 0)})).filter(g => g.w > 0);
   if (!groups.length) return '<p class="empty">Données de la carte disponibles après la prochaine collecte.</p>';
   let tiles = '';
@@ -331,6 +340,8 @@ function mapHTML(kind) {
     ${kind === 'crypto' ? `<label class="tg tm-opt"><span>Afficher stablecoins et actifs tokenisés<small>Masqués par défaut : stablecoins (toujours proches de 0 %), or et crédit tokenisés. Jetons « wrapped » et « staked » toujours exclus : ils doublonnent BTC, ETH, SOL…</small></span><span class="sw"><input type="checkbox" id="show-stable" ${st.showStable ? 'checked' : ''}><i></i></span></label>
       ${p === 'ytd' ? '<p class="hint warn">YTD non fourni par CoinGecko pour les cryptos : choisis 1J, 1S, 1M ou 1A.</p>' : ''}
       <p class="hint">50 premières cryptos par capitalisation · taille = capitalisation · ${esc(crypto.source || 'CoinGecko')} · actualisé ${esc(rel(crypto.updated))}</p>`
+    : kind === 'comp' ? (() => { const ix = (comps.indices || []).find(x => x.id === ui.cmap) || {items: []}; const shown = Math.min(ix.items.length, ix.id === 'sp500' ? 150 : 120);
+      return `<p class="hint">${esc(ix.n)} · ${shown} sociétés affichées sur ${ix.total || ix.items.length}${ix.id === 'sp500' ? ' (les 150 plus grosses)' : ''} · regroupées par secteur · taille = capitalisation boursière (actions en circulation × cours) · composition Wikipedia, cours Yahoo différés · actualisé ${esc(rel(comps.updated))}</p>`; })()
     : '<p class="hint">Un indice par pays · taille = part approximative du pays dans la capitalisation boursière mondiale (ordre de grandeur, revu une fois par an) · cours Yahoo, différé.</p>'}`;
 }
 
@@ -352,7 +363,15 @@ function renderMarkets() {
   const isMap = ['indices', 'crypto'].includes(ui.mCat);
   $('#mk-view').hidden = !isMap;
   document.querySelectorAll('#mk-view button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mkView));
-  if (isMap && st.mkView === 'map') { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = mapHTML(ui.mCat); return; }
+  if (isMap && st.mkView === 'map') {
+    if (ui.mCat === 'indices') {
+      const avail = (comps.indices || []).filter(x => zoneOn(x.zone) && x.items.length);
+      if (ui.cmap !== 'world' && !avail.some(x => x.id === ui.cmap)) ui.cmap = 'world';
+      $('#mk-movers').innerHTML = `<div class="chips scroll cmap">${[['world', 'Monde (pays)'], ...avail.map(x => [x.id, x.n])].map(([id, l]) => `<button class="chip${ui.cmap === id ? ' on' : ''}" data-cmap="${esc(id)}">${esc(l)}</button>`).join('')}</div>`;
+      $('#mk-list').innerHTML = mapHTML(ui.cmap === 'world' ? 'indices' : 'comp');
+    } else { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = mapHTML(ui.mCat); }
+    return;
+  }
   const p = st.period, list = marketsFiltered();
   if (!list.length) { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = '<p class="empty">Aucun cours disponible.</p>'; return; }
   const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
@@ -642,6 +661,7 @@ document.addEventListener('click', e => {
   if (d.ncat) { ui.nCat = d.ncat; ui.limit = PAGE; render(); return; }
   if (d.mzone) { ui.mZone = d.mzone; ui.mCat = 'all'; render(); return; }
   if (d.mcat) { ui.mCat = d.mcat; ui.tile = null; render(); return; }
+  if (d.cmap) { ui.cmap = d.cmap; ui.tile = null; render(); return; }
   if (d.tile) { ui.tile = ui.tile === d.tile ? null : d.tile; render(); return; }
   if (t.closest('#mk-view')) { st.mkView = d.v; persist(); render(); return; }
   if (d.fcat) { ui.fCat = d.fcat; render(); return; }

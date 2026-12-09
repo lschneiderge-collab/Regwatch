@@ -353,6 +353,16 @@ def main() -> int:
             save(OUT / "crypto.json", cr)
     except Exception as exc:
         crypto_status = {"ok": False, "err": str(exc)[:160]}
+    comp_status = {"ok": True, "skipped": "à jour (actualisation toutes les 4 h)"}
+    old_comp = load(OUT / "components.json", {})
+    if old_comp.get("updated", "") < (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(timespec="minutes"):
+        try:
+            comp, meta, comp_status = ops.components(load(OUT / "components_meta.json", {}))
+            save(OUT / "components_meta.json", meta)
+            if comp["indices"]:
+                save(OUT / "components.json", comp)
+        except Exception as exc:
+            comp_status = {"ok": False, "err": str(exc)[:160]}
     try:
         state = load(OUT / "notify_state.json", {})
         state, notify_status = ops.notify(load(OUT / "news.json", {}).get("items", []), cal, rt, state)
@@ -361,7 +371,7 @@ def main() -> int:
         notify_status = {"active": False, "reason": f"erreur : {str(exc)[:140]}"}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
                                "feeds": feeds, "markets": markets, "funds": funds,
-                               "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status,
+                               "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status, "components": comp_status,
                                "notify": notify_status})
     print(f"Calendrier: {cal_status} · Taux: {rates_status} · Alertes: {notify_status}")
     ok = sum(f["ok"] for f in feeds)

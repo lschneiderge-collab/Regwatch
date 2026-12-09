@@ -305,3 +305,105 @@ def crypto() -> tuple[dict, dict]:
     data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "items": rows,
             "source": "CoinGecko (API publique, usage personnel)"}
     return data, {"ok": bool(rows), "n": len(rows), "stable": sum(r["st"] for r in rows), "dup": sum(r["dup"] for r in rows)}
+
+
+# ---------- composants des indices majeurs (cartes) ----------
+WIKI = "https://en.wikipedia.org/wiki/"
+COMP = [
+    # id, libellé, zone, page, colonne ticker, colonne secteur, conversion ticker -> symbole Yahoo
+    ("sp500", "S&P 500", "US", "List_of_S%26P_500_companies", "Symbol", "GICS Sector", lambda t: t.replace(".", "-")),
+    ("sx5e", "Euro Stoxx 50", "EU", "EURO_STOXX_50", "Ticker", "Sector", lambda t: t),
+    ("dax", "DAX 40", "EU", "DAX", "Ticker", "Prime Standard Sector", lambda t: t),
+    ("cac", "CAC 40", "FR", "CAC_40", "Ticker", "Sector", lambda t: t),
+    ("smi", "SMI", "CH", "Swiss_Market_Index", "Ticker", "Sector", lambda t: t + ".SW"),
+    ("ftse", "FTSE 100", "UK", "FTSE_100_Index", "Ticker", "FTSE industry", lambda t: t.rstrip(".").replace(".", "-") + ".L"),
+    ("hsi", "Hang Seng", "ASIA", "Hang_Seng_Index", "Ticker", "Sub-index", lambda t: t.split(":")[-1].strip().zfill(4) + ".HK"),
+]
+SECT_FR = {
+    "information technology": "Technologie", "technology": "Technologie", "health care": "Santé", "healthcare": "Santé",
+    "financials": "Finance", "finance": "Finance", "financial services": "Finance", "banks": "Banques",
+    "consumer discretionary": "Consommation cyclique", "consumer staples": "Consommation de base",
+    "communication services": "Communication", "industrials": "Industrie", "energy": "Énergie", "utilities": "Services publics",
+    "real estate": "Immobilier", "materials": "Matériaux", "properties": "Immobilier", "commerce & industry": "Commerce et industrie",
+    "insurance": "Assurance", "consumer services": "Consommation cyclique", "basic materials": "Matériaux",
+    "telecommunications": "Communication", "consumer goods": "Consommation de base",
+}
+
+
+def _sector(v: str) -> str:
+    v = str(v or "").strip()
+    return SECT_FR.get(v.lower(), v if v and v.lower() != "nan" else "Autres")
+
+
+def _constituents(page: str, tcol: str, scol: str, conv) -> list[tuple[str, str, str]]:
+    import pandas as pd
+    r = _get(WIKI + page)
+    for t in pd.read_html(io.StringIO(r.text)):
+        cols = [str(c) for c in t.columns]
+        tc = next((c for c in cols if c.startswith(tcol)), None)
+        sc = next((c for c in cols if c.startswith(scol)), None)
+        nc = next((c for c in cols if c.split("[")[0] in ("Security", "Company", "Name")), None)
+        if tc and sc and len(t) >= 15:
+            t.columns = cols
+            out = []
+            for _, row in t.iterrows():
+                tk = str(row[tc]).replace("\xa0", " ").strip()
+                if tk and tk.lower() != "nan":
+                    out.append((conv(tk), str(row[nc]) if nc else tk, _sector(row[sc])))
+            return out
+    raise ValueError("tableau de composition introuvable")
+
+
+def components(meta: dict, max_new: int = 900) -> tuple[dict, dict, dict]:
+    """Composants, capitalisations (nombre d'actions × cours) et variations. meta = cache des nombres d'actions."""
+    import yfinance as yf
+    from concurrent.futures import ThreadPoolExecutor
+
+    lists, errors = {}, []
+    for cid, label, zone, page, tcol, scol, conv in COMP:
+        try:
+            lists[cid] = _constituents(page, tcol, scol, conv)
+        except Exception as exc:
+            errors.append(f"{cid}: {str(exc)[:80]}")
+    symbols = sorted({s for l in lists.values() for s, _, _ in l})
+    week = (date.today() - timedelta(days=7)).isoformat()
+    stale = [s for s in symbols if meta.get(s, {}).get("at", "") < week][:max_new]
+
+    def shares(s):
+        try:
+            fi = yf.Ticker(s).fast_info
+            sh = fi.get("shares") or ((fi.get("marketCap") or 0) / (fi.get("lastPrice") or 1)) or None
+            return s, sh
+        except Exception:
+            return s, None
+    with ThreadPoolExecutor(8) as ex:
+        for s, sh in ex.map(shares, stale):
+            meta[s] = {"sh": sh, "at": date.today().isoformat()} if sh else {**meta.get(s, {}), "at": date.today().isoformat()}
+
+    px = yf.download(symbols, period="13mo", interval="1d", group_by="ticker", auto_adjust=True, progress=False, threads=True)
+    out, missing = [], 0
+    for cid, label, zone, page, tcol, scol, conv in COMP:
+        if cid not in lists:
+            continue
+        items = []
+        for s, name, sec in lists[cid]:
+            try:
+                c = px[s]["Close"].dropna()
+            except KeyError:
+                c = []
+            sh = (meta.get(s) or {}).get("sh")
+            if len(c) < 5 or not sh:
+                missing += 1
+                continue
+            last, end = float(c.iloc[-1]), c.index[-1]
+            chg = lambda base: None if base is None or base == 0 else round((last / base - 1) * 100, 2)
+            at = lambda d: float(c[c.index <= d].iloc[-1]) if (c.index <= d).any() else None
+            prev_year = c[c.index.year < end.year]
+            items.append({"s": s, "n": name[:40], "sec": sec, "mc": round(last * sh), "p": round(last, 2),
+                          "d1": chg(float(c.iloc[-2])), "w1": chg(at(end - timedelta(days=7))),
+                          "m1": chg(at(end - timedelta(days=30))), "ytd": chg(float(prev_year.iloc[-1]) if len(prev_year) else None),
+                          "y1": chg(at(end - timedelta(days=365))), "at": end.strftime("%Y-%m-%d")})
+        items.sort(key=lambda i: -i["mc"])
+        out.append({"id": cid, "n": label, "zone": zone, "items": items, "total": len(lists[cid])})
+    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "indices": out}
+    return data, meta, {"ok": bool(out), "n": sum(len(i["items"]) for i in out), "missing": missing, "errors": errors}
