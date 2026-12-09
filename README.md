@@ -25,7 +25,11 @@ Application web installable sur iPhone (PWA), sans serveur et gratuite.
 - Ajouter un instrument : une ligne dans `config/markets.json` (symbole Yahoo, zone, catégorie).
 - Affiner le classement : modifier les `keywords` des catégories.
 
-Chaque modification de `config/` relance automatiquement la collecte. L'onglet **Réglages → Sources** de l'app indique quels flux fonctionnent.
+Chaque modification de `config/` relance automatiquement la collecte. L'onglet **Réglages (icône en haut) → Sources** de l'app indique quels flux fonctionnent.
+
+## Navigation
+
+Cinq onglets : **Aujourd'hui** (écran d'ouverture : événements du jour et du prochain jour ouvré, signaux de marché extrêmes uniquement, priorité haute non lue, dernières prévisions chiffrées) · **Veille** (filtre « À lire » pour les publications suivies) · **Agenda** · **Marchés** (sélecteur Cours · Cartes · Taux & liquidité · Positionnement · Volatilité · Fonds) · **Analyses**. Les réglages sont derrière l'icône en haut à droite.
 
 ## Dossiers suivis
 

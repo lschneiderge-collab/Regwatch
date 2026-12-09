@@ -23,20 +23,25 @@
 <header class="top">
   <div class="top-row">
     <h1 id="title">Veille</h1>
+    <div class="top-btns"><button class="icon-btn" id="settings-btn" data-tab="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     <button class="icon-btn" id="refresh" aria-label="Actualiser">
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    </button></div>
   </div>
   <p class="meta" id="meta">Chargement…</p>
 </header>
 
 <main>
-  <section id="v-news" class="view">
+  <section id="v-today" class="view">
+    <div id="today"></div>
+  </section>
+
+  <section id="v-news" class="view" hidden>
     <div class="search"><input id="q" type="search" placeholder="Rechercher (Bâle, MiCA, FINMA…)" autocomplete="off"></div>
     <div class="chips scroll" id="news-zones"></div>
     <div class="chips scroll" id="news-cats"></div>
     <div class="seg" id="news-mode">
-      <button data-v="all" class="on">Tout</button><button data-v="prio">Priorité</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button>
+      <button data-v="all" class="on">Tout</button><button data-v="prio">Prio</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button><button data-v="saved">À lire</button>
     </div>
     <div id="dossier"></div>
     <div id="src-health"></div>
@@ -58,10 +63,10 @@
     <div id="reg-list"></div>
   </section>
 
+  <div class="chips scroll mk-mode" id="mk-mode" hidden></div>
   <section id="v-markets" class="view" hidden>
     <div class="chips scroll" id="mk-zones"></div>
     <div class="chips scroll" id="mk-cats"></div>
-    <div class="seg" id="mk-view" hidden><button data-v="list" class="on">Liste</button><button data-v="map">🗺 Carte</button></div>
     <div class="seg" id="mk-period">
       <button data-v="d1" class="on">1J</button><button data-v="w1">1S</button><button data-v="m1">1M</button><button data-v="ytd">YTD</button><button data-v="y1">1A</button>
     </div>
@@ -84,10 +89,6 @@
     <div class="seg" id="rs-view"><button data-v="feed" class="on">Fil</button><button data-v="fc">Prévisions</button><button data-v="score">Palmarès</button></div>
     <div class="chips scroll" id="rs-f"></div>
     <div id="rs-list"></div>
-  </section>
-
-  <section id="v-saved" class="view" hidden>
-    <div id="saved-list"></div>
   </section>
 
   <section id="v-settings" class="view" hidden>
@@ -128,13 +129,11 @@
 </div>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="news" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>
+  <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Aujourd'hui</span><b class="badge" id="badge-today" hidden></b></button>
+  <button data-tab="news"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>
   <button data-tab="agenda"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h3" /></svg><span>Agenda</span></button>
   <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8" /></svg><span>Marchés</span></button>
-  <button data-tab="funds"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg><span>Fonds</span></button>
   <button data-tab="research"><svg viewBox="0 0 24 24"><path d="M4 19V5 M4 19h16 M8 15l3-4 3 2 4-6" /><circle cx="18" cy="7" r="1.6"/></svg><span>Analyses</span></button>
-  <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg><span>Suivis</span></button>
-  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span></button>
 </nav>
 <script src="app.js"></script>
 </body>

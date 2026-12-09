@@ -6,9 +6,12 @@ const KEY = 'regwatch.v1';
 const PAGE = 40;
 
 /* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
-const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false, reg: {}, regNews: {}, calF: 'major', mkView: 'list', showStable: false};
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'today', mkMode: 'cours', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false, reg: {}, regNews: {}, calF: 'major', showStable: false};
 let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
+// L'app s'ouvre toujours sur « Aujourd'hui » ; anciens onglets Suivis et Fonds repris ailleurs.
+st.tab = 'today';
+if (!['cours', 'cartes', 'taux', 'cot', 'vol', 'fonds'].includes(st.mkMode)) st.mkMode = 'cours';
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 const ui = {rsView: 'feed', rsF: 'all', cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
@@ -89,12 +92,14 @@ const FOCUS = ['fx', 'derivs', 'repo'];
 const isPrio = i => i.ai ? i.ai.p >= 2 : i.c.some(c => FOCUS.includes(c));
 function newsFiltered(ignoreCat) {
   const q = ui.q.trim().toLowerCase();
-  return news.items.filter(i =>
+  const saved = st.mode === 'saved';
+  const src = saved ? Object.values(st.saved).sort((a, b) => (b.d || '').localeCompare(a.d || '')) : news.items;
+  return src.filter(i =>
     zoneOn(i.z) &&
     (ui.nZone === 'all' || i.z === ui.nZone) &&
     (ignoreCat || ui.nCat === 'all' || i.c.includes(ui.nCat)) &&
-    !i.c.every(c => st.hiddenCats.includes(c)) &&
-    (st.mode === 'all' || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
+    (saved || !i.c.every(c => st.hiddenCats.includes(c))) &&
+    (st.mode === 'all' || saved || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
     (!q || (i.t + ' ' + i.s + ' ' + (i.ai ? i.ai.s : '') + ' ' + i.sn).toLowerCase().includes(q)));
 }
 const PROC = {confirmation: 'Confirmation', reporting: 'Reporting', marges: 'Marges', reglement: 'Règlement', collateral: 'Collatéral', valorisation: 'Valorisation', liquidite: 'Liquidité', kyc: 'KYC / LBC'};
@@ -145,9 +150,9 @@ function renderNews() {
     <button class="tool${st.compact ? ' on' : ''}" id="compact">${st.compact ? '☰ Détaillé' : '≡ Compact'}</button>`;
   $('#news-list').innerHTML = !news.items.length
     ? '<p class="empty">Aucune donnée pour l’instant.<br>La première collecte GitHub Actions remplit cette liste.</p>'
-    : !list.length ? '<p class="empty">Rien ne correspond à ces filtres.</p>'
+    : !list.length ? `<p class="empty">${st.mode === 'saved' ? (Object.keys(st.saved).length ? 'Aucune publication à lire pour ces filtres.' : 'Glisse une publication vers la droite ou touche son étoile pour la garder ici, même après sa sortie de la veille.') : 'Rien ne correspond à ces filtres.'}</p>`
     : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '')
-      + (unread ? `<button class="more ghost" id="seen-all">✓ Tout marquer vu (${unread} non lues dans cette sélection)</button>` : '');
+      + (unread && st.mode !== 'saved' ? `<button class="more ghost" id="seen-all">✓ Tout marquer vu (${unread} non lues dans cette sélection)</button>` : '');
 }
 
 /* ---------- Dossiers suivis (T+1, Bâle III UE, MiCA…) ---------- */
@@ -442,44 +447,46 @@ const periodSlice = (h, p) => ({d1: h.slice(-22), w1: h.slice(-22), m1: h.slice(
 function marketsFiltered() {
   return markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone) && (ui.mCat === 'all' || i.cat === ui.mCat));
 }
+const MKM = [['cours', 'Cours'], ['cartes', 'Cartes'], ['taux', 'Taux & liquidité'], ['cot', 'Positionnement'], ['vol', 'Volatilité'], ['fonds', 'Fonds']];
 function renderMarkets() {
-  const zones = Object.entries(news.zones || {}).filter(([z]) => zoneOn(z) && markets.items.some(i => i.zone === z));
-  chips('#mk-zones', [['all', 'Toutes zones'], ...zones], ui.mZone, 'mzone');
-  const inZone = markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone));
-  const virt = macro ? [...(Object.keys(macro.curves || {}).length || macro.liq?.length ? [['taux', 'Taux & liquidité']] : []), ...(macro.cot?.length ? [['cot', 'Positionnement FX']] : [])] : [];
-  chips('#mk-cats', [['all', 'Tout'], ...Object.entries(markets.categories).filter(([c]) => inZone.some(i => i.cat === c)), ...virt], ui.mCat, 'mcat');
-  if (ui.mCat === 'taux' || ui.mCat === 'cot') {
-    $('#mk-view').hidden = true; $('#mk-period').hidden = true;
-    $('#mk-movers').innerHTML = '';
-    $('#mk-list').innerHTML = ui.mCat === 'taux' ? curvesHTML() + liqHTML() : cotHTML();
-    return;
-  }
-  $('#mk-period').hidden = false;
+  const m = st.mkMode, cours = m === 'cours';
+  $('#mk-zones').hidden = $('#mk-cats').hidden = !cours;
+  $('#mk-period').hidden = m === 'taux' || m === 'cot';
   document.querySelectorAll('#mk-period button').forEach(b => b.classList.toggle('on', b.dataset.v === st.period));
-  const isMap = ['indices', 'crypto'].includes(ui.mCat);
-  $('#mk-view').hidden = !isMap;
-  document.querySelectorAll('#mk-view button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mkView));
-  if (isMap && st.mkView === 'map') {
-    if (ui.mCat === 'indices') {
-      const avail = (comps.indices || []).filter(x => zoneOn(x.zone) && x.items.length);
-      if (ui.cmap !== 'world' && !avail.some(x => x.id === ui.cmap)) ui.cmap = 'world';
-      $('#mk-movers').innerHTML = `<div class="chips scroll cmap">${[['world', 'Monde (pays)'], ...avail.map(x => [x.id, x.n])].map(([id, l]) => `<button class="chip${ui.cmap === id ? ' on' : ''}" data-cmap="${esc(id)}">${esc(l)}</button>`).join('')}</div>`;
-      $('#mk-list').innerHTML = mapHTML(ui.cmap === 'world' ? 'indices' : 'comp');
-    } else { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = mapHTML(ui.mCat); }
+  if (m === 'taux' || m === 'cot') {
+    $('#mk-movers').innerHTML = '';
+    $('#mk-list').innerHTML = !macro && m === 'cot' ? '<p class="empty">Disponible après la prochaine collecte.</p>'
+      : m === 'taux' ? ratesHTML() + (macro ? curvesHTML() + liqHTML() : '') : cotHTML();
     return;
   }
-  const p = st.period, list = marketsFiltered();
+  if (m === 'cartes') {
+    const avail = (comps.indices || []).filter(x => zoneOn(x.zone) && x.items.length);
+    const opts = [['world', 'Indices (pays)'], ...avail.map(x => [x.id, x.n]), ['crypto', 'Crypto']];
+    if (!opts.some(o => o[0] === ui.cmap)) ui.cmap = 'world';
+    $('#mk-movers').innerHTML = `<div class="chips scroll cmap">${opts.map(([id, l]) => `<button class="chip${ui.cmap === id ? ' on' : ''}" data-cmap="${esc(id)}">${esc(l)}</button>`).join('')}</div>`;
+    $('#mk-list').innerHTML = mapHTML(ui.cmap === 'world' ? 'indices' : ui.cmap === 'crypto' ? 'crypto' : 'comp');
+    return;
+  }
+  if (cours) {
+    const zones = Object.entries(news.zones || {}).filter(([z]) => zoneOn(z) && markets.items.some(i => i.zone === z));
+    chips('#mk-zones', [['all', 'Toutes zones'], ...zones], ui.mZone, 'mzone');
+    const inZone = markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone));
+    const cats = Object.entries(markets.categories).filter(([c]) => c !== 'vol' && inZone.some(i => i.cat === c));
+    if (ui.mCat !== 'all' && !cats.some(c => c[0] === ui.mCat)) ui.mCat = 'all';
+    chips('#mk-cats', [['all', 'Tout'], ...cats], ui.mCat, 'mcat');
+  }
+  const p = st.period, list = m === 'vol' ? markets.items.filter(i => zoneOn(i.zone) && i.cat === 'vol') : marketsFiltered().filter(i => ui.mCat === 'vol' || i.cat !== 'vol');
   if (!list.length) { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = '<p class="empty">Aucun cours disponible.</p>'; return; }
   const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
   const mv = (lab, i) => i ? `<div class="mv"><div class="l">${lab}</div><div class="nm">${esc(i.n)}</div><div class="v ${cls(i[p])}-t">${esc(fmtPct(i[p]))}</div></div>` : '';
   const ups = ranked.filter(i => i[p] > 0).length;
-  $('#mk-movers').innerHTML = (ui.mCat === 'all' && ui.mZone === 'all' ? ratesHTML() : '') + (ui.mCat === 'vol' ? volHTML() : '') + `<p class="grp">Marchés (Yahoo, différé)</p><div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
+  $('#mk-movers').innerHTML = (m === 'vol' ? volHTML() + '<p class="grp">Indices de volatilité</p>' : '') + `<p class="grp">Marchés (Yahoo, différé)</p><div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
     <div class="mv"><div class="l">En hausse</div><div class="v">${ups} / ${ranked.length}</div></div>
     <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(day(lastAt(list)))}</div></div></div>`;
   let out = '', last = '';
   const order = Object.keys(markets.categories);
   for (const i of [...list].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat))) {
-    if (i.cat !== last && ui.mCat === 'all') { out += `<p class="grp">${esc(markets.categories[i.cat] || i.cat)}</p>`; last = i.cat; }
+    if (i.cat !== last && ui.mCat === 'all' && m === 'cours') { out += `<p class="grp">${esc(markets.categories[i.cat] || i.cat)}</p>`; last = i.cat; }
     const h = periodSlice(i.h, p), open = ui.open === i.s;
     out += `<div class="mk"><button class="mk-row" data-open="${esc(i.s)}" aria-expanded="${open}">
       <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)} ${staleTag(i, lastAt(markets.items))}</div></div>
@@ -570,13 +577,6 @@ function drawFundChart() {
   fundRO = new ResizeObserver(draw); fundRO.observe(box);
 }
 
-/* ---------- Suivis ---------- */
-function renderSaved() {
-  const items = Object.values(st.saved).sort((a, b) => b.d.localeCompare(a.d));
-  $('#saved-list').innerHTML = items.length ? grouped(items)
-    : '<p class="empty">Touche l’étoile d’une publication pour la garder ici, même après sa sortie de la veille.</p>';
-}
-
 /* ---------- Réglages ---------- */
 const toggle = (key, label, sub, on) => `<label class="tg"><span>${esc(label)}${sub ? `<small>${sub}</small>` : ''}</span>
   <span class="sw"><input type="checkbox" data-${key} ${on ? 'checked' : ''}><i></i></span></label>`;
@@ -603,22 +603,89 @@ function renderSettings() {
 }
 
 /* ---------- rendu global ---------- */
-const titles = {news: 'Veille', agenda: 'Agenda', markets: 'Marchés', funds: 'Fonds', research: 'Analyses', saved: 'Suivis', settings: 'Réglages'};
+const titles = {today: "Aujourd'hui", news: 'Veille', agenda: 'Agenda', markets: 'Marchés', research: 'Analyses', settings: 'Réglages'};
+const VIEWS = ['today', 'news', 'agenda', 'markets', 'funds', 'research', 'settings'];
 function render() {
-  const tab = st.tab;
-  for (const t of Object.keys(titles)) $('#v-' + t).hidden = t !== tab;
+  const tab = st.tab, view = tab === 'markets' && st.mkMode === 'fonds' ? 'funds' : tab;
+  for (const t of VIEWS) $('#v-' + t).hidden = t !== view;
+  $('#mk-mode').hidden = tab !== 'markets';
+  if (tab === 'markets') { chips('#mk-mode', MKM, st.mkMode, 'mkm'); const on = $('#mk-mode .on'); if (on) $('#mk-mode').scrollLeft = on.offsetLeft - 16; }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#settings-btn').classList.toggle('on', tab === 'settings');
   $('#title').textContent = titles[tab];
-  const upd = tab === 'research' ? research?.updated : tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : tab === 'agenda' ? cal.updated : news.updated;
-  const asOf = tab === 'markets' ? lastAt(markets.items) : tab === 'funds' ? lastAt(funds.items) : '';
+  const upd = tab === 'research' ? research?.updated : view === 'markets' ? markets.updated : view === 'funds' ? funds.updated : tab === 'agenda' ? cal.updated : news.updated;
+  const asOf = view === 'markets' ? lastAt(markets.items) : view === 'funds' ? lastAt(funds.items) : '';
   $('#meta').textContent = upd ? `Actualisé ${stamp(upd)} (${rel(upd)})${asOf ? ` · cours au ${day(asOf)}` : ''}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
   $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
-  ({news: renderNews, agenda: renderAgenda, markets: renderMarkets, funds: renderFunds, research: renderResearch, saved: renderSaved, settings: renderSettings})[tab]();
+  const hot = hotNews().length;
+  $('#badge-today').hidden = !hot; $('#badge-today').textContent = hot;
+  ({today: renderToday, news: renderNews, agenda: renderAgenda, markets: renderMarkets, funds: renderFunds, research: renderResearch, settings: renderSettings})[view]();
+}
+
+/* ---------- Aujourd'hui ---------- */
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hotNews = () => news.items.filter(i => zoneOn(i.z) && i.ai?.p === 3 && !st.read[i.id] && Date.now() - new Date(i.d) < 14 * 864e5);
+function signals() {
+  const out = [], M = macro;
+  if (!M) return out;
+  const r = M.vol?.ratio;
+  if (r != null && r >= 1) out.push(['vol', '🔥', `VIX inversé : ratio 1M/3M ${r.toLocaleString('fr-CH', {maximumFractionDigits: 2})}`, 'Stress aigu, la protection immédiate coûte plus cher que la protection à 3 mois.']);
+  for (const x of M.vol?.fx || []) {
+    if (x.pct >= 90) out.push(['vol', '⚡', `${x.c} très agitée : vol. 20 j ${x.v1m.toLocaleString('fr-CH', {maximumFractionDigits: 1})} %`, `Rang ${x.pct}/100 sur un an : marges et coût des couvertures sous pression.`]);
+    else if (x.pct <= 10) out.push(['vol', '😴', `${x.c} très calme : vol. 20 j ${x.v1m.toLocaleString('fr-CH', {maximumFractionDigits: 1})} %`, `Rang ${x.pct}/100 sur un an : couverture bon marché.`]);
+  }
+  for (const x of M.cot || []) {
+    if (x.idx <= 10 || x.idx >= 90) out.push(['cot', '⚖️', `${x.c} : fonds spéculatifs ${x.idx <= 10 ? 'extrêmement vendeurs' : 'extrêmement acheteurs'}`, `Indice 3 ans ${x.idx}/100 (CFTC au ${day(x.at)}) : risque de débouclage brutal.`]);
+  }
+  const bp = v => (v > 0 ? '+' : '') + Math.round(v) + ' pb';
+  for (const x of M.spreads || []) {
+    if (x.m1 != null && Math.abs(x.m1) >= 25) out.push(['taux', '↔️', `${x.n} : ${Math.round(x.v)} pb`, `${bp(x.m1)} en un mois : moteur probable des devises concernées.`]);
+  }
+  for (const [c, cv] of Object.entries(M.curves || {})) {
+    const g = t => (cv.pts || []).find(p => p.t === t);
+    const a = g('2A'), b = g('10A');
+    if (!a || !b || a.m1 == null || b.m1 == null) continue;
+    const now = (b.v - a.v) * 100, prev = (b.m1 - a.m1) * 100, dlt = now - prev;
+    if (Math.sign(now) !== Math.sign(prev) && Math.abs(dlt) >= 5) out.push(['taux', '📐', `Pente 2-10 ans ${c} ${now < 0 ? "s'inverse" : 'redevient positive'} : ${bp(now)}`, `Contre ${bp(prev)} il y a un mois.`]);
+    else if (Math.abs(dlt) >= 20) out.push(['taux', '📐', `Pente 2-10 ans ${c} : ${bp(now)}`, `${dlt > 0 ? 'Repentification' : 'Aplatissement'} de ${bp(Math.abs(dlt)).replace('+', '')} en un mois.`]);
+  }
+  return out;
+}
+function renderToday() {
+  const now = new Date(), t0 = isoDay(now), nx = new Date(now);
+  do nx.setDate(nx.getDate() + 1); while (nx.getDay() === 0 || nx.getDay() === 6);
+  const t1 = isoDay(nx);
+  const dayEv = iso => ((cal.days || []).find(d => d.d === iso)?.ev || []).filter(e => e.k !== 'closed' || e.major);
+  const evLine = e => e.k === 'closed' ? `<p class="cal-e">🚫 <b>${esc(e.ccy)}</b> place fermée : ${esc(e.t)}</p>`
+    : `<p class="cal-e">${EVL[e.k] || '•'} ${e.who ? `<b>${esc(e.who)}</b> ` : e.k === 'eco' && e.ccy ? `<b>${esc(e.ccy)}</b> ` : ''}${e.h ? `<span class="cal-h">${esc(e.h)}</span> ` : ''}${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`;
+  const evBlock = (lab, iso) => { const ev = dayEv(iso); return `<div class="td-d"><b>${lab}</b><small>${esc(new Date(iso + 'T12:00:00').toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long'}))}</small>${ev.length ? ev.map(evLine).join('') : '<p class="cal-e muted">Rien de majeur.</p>'}</div>`; };
+  const sig = signals();
+  const hot = hotNews().sort((a, b) => b.d.localeCompare(a.d));
+  const F = [...(fcs.fc || [])].sort((a, b) => b.d0.localeCompare(a.d0)).slice(0, 3);
+  $('#today').innerHTML = `
+    <p class="grp">Agenda</p>${cal.days?.length ? `<div class="td">${evBlock("Aujourd'hui", t0)}${evBlock(nx.getDay() === 1 && now.getDay() >= 5 ? 'Lundi' : 'Demain', t1)}</div>` : '<p class="empty">Calendrier disponible après la prochaine collecte.</p>'}
+    <button class="more ghost" data-tab="agenda">Agenda complet →</button>
+    <p class="grp">Signaux de marché</p>
+    ${!macro ? '<p class="empty">Données disponibles après la prochaine collecte.</p>' : sig.length ? `<div class="sig">${sig.map(([go, ic, h, sub]) => `<button class="sig-r" data-mkgo="${go}"><span>${ic}</span><div><b>${esc(h)}</b><small>${esc(sub)}</small></div><i>›</i></button>`).join('')}</div>`
+      : '<p class="empty ok">Aucun signal extrême : VIX en contango, aucune devise aux extrêmes de volatilité ou de positionnement, écarts de taux stables sur un mois.</p>'}
+    <p class="grp">Priorité haute non lue${hot.length ? ` (${hot.length})` : ''}</p>
+    ${hot.length ? grouped(hot.slice(0, 6)) + (hot.length > 6 ? `<button class="more" data-prio="1">Voir les ${hot.length} dans la Veille →</button>` : '') : '<p class="empty ok">Rien en priorité haute non lu sur 14 jours.</p>'}
+    ${F.length ? `<p class="grp">Dernières prévisions chiffrées</p>${F.map(fcCard).join('')}<button class="more ghost" data-rsgo="fc">Registre des prévisions →</button>` : ''}
+    <p class="hint">Seuils : VIX 1M/3M ≥ 1 ; volatilité réalisée des devises au-dessus de 90 ou sous 10 sur un an ; positionnement CFTC au-dessus de 90 ou sous 10 sur 3 ans ; écart de taux 2 ans qui bouge de 25 pb ou plus en un mois ; pente 2-10 ans qui bouge de 20 pb ou change de signe.</p>`;
 }
 
 /* ---------- Analyses (recherche de marché) ---------- */
 const TH = {fx: 'Change', taux: 'Taux', banques_centrales: 'Banques centrales', macro: 'Macro', matieres_premieres: 'Matières premières', autre: 'Autre'};
 const AS = {EURUSD: 'EUR/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', EURCHF: 'EUR/CHF', GBPUSD: 'GBP/USD', EURGBP: 'EUR/GBP', AUDUSD: 'AUD/USD', USDCAD: 'USD/CAD', NZDUSD: 'NZD/USD', USDCNY: 'USD/CNY', EURJPY: 'EUR/JPY', US10Y: 'Treasury 10 ans (%)'};
+const fcFmt = (v, a) => v == null ? '—' : v.toLocaleString('fr-CH', {maximumFractionDigits: a === 'USDJPY' || a === 'EURJPY' ? 2 : a === 'US10Y' ? 2 : 4});
+function fcCard(f) {
+  const fmt = fcFmt, nm = id => (research?.houses || []).find(h => h.id === id)?.n || id;
+      const up = f.lv > f.s0, prog = f.now != null ? (f.now - f.s0) / (f.lv - f.s0) * 100 : null;
+      return `<div class="fc"><div><b>${esc(AS[f.a] || f.a)}</b> → ${fmt(f.lv, f.a)} <small>${up ? 'hausse' : 'baisse'} attendue</small><br><small>${esc(nm(f.h))} · émise le ${esc(day(f.d0))} à ${fmt(f.s0, f.a)}</small></div>
+        <div class="r">${f.st === 'done' ? `<b class="${f.ok ? 'up' : 'down'}-t">${f.ok ? '✓ bon sens' : '✗ mauvais sens'}</b><br><small>réel ${fmt(f.s1, f.a)} · écart ${f.err} %</small>`
+          : `<b>${fmt(f.now, f.a)}</b><br><small>échéance ${esc(day(f.due))}${prog != null ? ` · ${Math.round(prog)} % du chemin` : ''}</small>`}</div>
+        <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.t)}</a></div>`;
+}
 function medals(hid) {
   const r = (research?.recog || []).filter(x => x.h === hid && x.r <= 5).sort((a, b) => b.y - a.y || a.r - b.r);
   return r.slice(0, 2).map(x => `<span class="medal" title="StarMine (LSEG), prévisions des sondages Reuters">🏅 ${esc(x.ty)} ${esc(x.y)} : n°${x.r}</span>`).join('');
@@ -628,7 +695,7 @@ function renderResearch() {
   const H = Object.fromEntries((research?.houses || []).map(h => [h.id, h]));
   const nm = id => H[id]?.n || id;
   if (!research) { $('#rs-f').innerHTML = ''; $('#rs-list').innerHTML = '<p class="empty">En attente de la première collecte.</p>'; return; }
-  const fmt = (v, a) => v == null ? '—' : v.toLocaleString('fr-CH', {maximumFractionDigits: a === 'USDJPY' || a === 'EURJPY' ? 2 : a === 'US10Y' ? 2 : 4});
+  const fmt = fcFmt;
   if (ui.rsView === 'feed') {
     const items = research.items || [];
     const opts = [['all', 'Tout'], ['fc', 'Avec prévision'], ...Object.entries(TH).filter(([k]) => items.some(i => i.ai?.th === k)), ...research.houses.filter(h => items.some(i => i.h === h.id)).map(h => ['h:' + h.id, h.n])];
@@ -648,13 +715,7 @@ function renderResearch() {
   const F = fcs.fc || [];
   if (ui.rsView === 'fc') {
     const open = F.filter(f => f.st === 'open'), done = F.filter(f => f.st === 'done').reverse();
-    const card = f => {
-      const up = f.lv > f.s0, prog = f.now != null ? (f.now - f.s0) / (f.lv - f.s0) * 100 : null;
-      return `<div class="fc"><div><b>${esc(AS[f.a] || f.a)}</b> → ${fmt(f.lv, f.a)} <small>${up ? 'hausse' : 'baisse'} attendue</small><br><small>${esc(nm(f.h))} · émise le ${esc(day(f.d0))} à ${fmt(f.s0, f.a)}</small></div>
-        <div class="r">${f.st === 'done' ? `<b class="${f.ok ? 'up' : 'down'}-t">${f.ok ? '✓ bon sens' : '✗ mauvais sens'}</b><br><small>réel ${fmt(f.s1, f.a)} · écart ${f.err} %</small>`
-          : `<b>${fmt(f.now, f.a)}</b><br><small>échéance ${esc(day(f.due))}${prog != null ? ` · ${Math.round(prog)} % du chemin` : ''}</small>`}</div>
-        <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.t)}</a></div>`;
-    };
+    const card = fcCard;
     $('#rs-list').innerHTML = `<p class="grp">En cours (${open.length})</p>${open.map(card).join('') || '<p class="empty">Aucune prévision chiffrée relevée pour l\'instant.</p>'}
       ${done.length ? `<p class="grp">Échues (${done.length})</p>${done.map(card).join('')}` : ''}
       <p class="hint">Seules les prévisions chiffrées avec une échéance sont enregistrées. Un niveau trop éloigné du cours (erreur d'extraction probable) est écarté. « Bon sens » = le cours a bougé dans la direction annoncée entre l'émission et l'échéance ; l'écart compare le cours réel au niveau visé. « % du chemin » : 100 % = cible atteinte. Cours Yahoo (clôture).</p>`;
@@ -816,7 +877,10 @@ document.addEventListener('click', e => {
   if (d.mcat) { ui.mCat = d.mcat; ui.tile = null; render(); return; }
   if (d.cmap) { ui.cmap = d.cmap; ui.tile = null; render(); return; }
   if (d.tile) { ui.tile = ui.tile === d.tile ? null : d.tile; render(); return; }
-  if (t.closest('#mk-view')) { st.mkView = d.v; persist(); render(); return; }
+  if (d.mkm) { st.mkMode = d.mkm; ui.tile = null; ui.open = null; persist(); render(); return; }
+  if (d.mkgo) { st.tab = 'markets'; st.mkMode = d.mkgo; persist(); render(); scrollTo(0, 0); return; }
+  if (d.prio) { st.tab = 'news'; st.mode = 'prio'; ui.nZone = ui.nCat = 'all'; ui.limit = PAGE; persist(); render(); scrollTo(0, 0); return; }
+  if (d.rsgo) { st.tab = 'research'; ui.rsView = d.rsgo; render(); scrollTo(0, 0); return; }
   if (d.fcat) { ui.fCat = d.fcat; render(); return; }
   if (d.fsort) { st.fSort = d.fsort; persist(); render(); return; }
   if (d.fopen) { ui.fOpen = ui.fOpen === d.fopen ? null : d.fopen; render(); return; }
