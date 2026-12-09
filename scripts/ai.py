@@ -108,12 +108,20 @@ class GitHubModels:
                 raise StopRun(f"accès refusé ({r.status_code}) : permission « models: read » manquante ?")
             if r.status_code == 429:
                 raise StopRun("limite gratuite du jour atteinte, reprise à la prochaine collecte")
-            r.raise_for_status()
-            data = r.json()
+            if r.status_code >= 400:
+                raise ValueError(f"HTTP {r.status_code} : {r.text[:200]}")
+            try:
+                data = r.json()
+            except ValueError:
+                raise ValueError(f"réponse non JSON (HTTP {r.status_code}, {r.headers.get('content-type')}) : {r.text[:200]!r}")
             self.name = model
-            usage = data.get("usage", {})
-            return (_parse(data["choices"][0]["message"]["content"]),
-                    {"in": usage.get("prompt_tokens", 0), "out": usage.get("completion_tokens", 0)})
+            usage = data.get("usage") or {}
+            content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            try:
+                parsed = _parse(content)
+            except (ValueError, KeyError):
+                raise ValueError(f"contenu illisible : {content[:200]!r} / {str(data)[:200]}")
+            return parsed, {"in": usage.get("prompt_tokens", 0), "out": usage.get("completion_tokens", 0)}
         raise StopRun("aucun modèle de la liste n'est disponible dans GitHub Models")
 
 
@@ -175,7 +183,7 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
             stopped = str(exc)
             break
         except Exception as exc:  # lot en erreur : on continue avec le suivant
-            errors.append(str(exc)[:140])
+            errors.append(str(exc)[:300])
             continue
         usage["in"] += u["in"]
         usage["out"] += u["out"]
