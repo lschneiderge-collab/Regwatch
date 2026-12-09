@@ -281,6 +281,7 @@ def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, di
 # ---------- carte crypto (CoinGecko, API publique gratuite) ----------
 STABLE = {"usdt", "usdc", "dai", "usde", "usds", "fdusd", "pyusd", "tusd", "usdd", "rlusd", "usd1", "frax", "gusd",
           "usdp", "eurc", "susde", "usdtb", "usd0", "bfusd", "usdg", "lusd", "crvusd", "gho", "usdx", "eurs", "usdf", "usdai"}
+RWA = {"figr_heloc", "xaut", "paxg", "buidl", "ousg", "usyc", "benji", "syrupusdc", "usdy", "kau", "kag"}  # actifs réels tokenisés (or, crédit, T-bills)
 DUP_SYM = {"wbtc", "weth", "steth", "wsteth", "weeth", "cbbtc", "reth", "wbeth", "lbtc", "solvbtc", "jitosol", "msol",
            "bnsol", "cbeth", "ezeth", "rseth", "meth", "tbtc", "clbtc", "bbtc", "btcb", "lseth", "oseth", "wbnb", "jupsol"}
 
@@ -294,7 +295,7 @@ def crypto() -> tuple[dict, dict]:
         sym, name, px = (c.get("symbol") or "").lower(), c.get("name") or "", c.get("current_price") or 0
         p = lambda k: None if c.get(k) is None else round(float(c[k]), 2)
         m30, y1 = p("price_change_percentage_30d_in_currency"), p("price_change_percentage_1y_in_currency")
-        stable = sym in STABLE or (0.97 <= px <= 1.03 and abs(m30 or 0) < 1.5 and abs(y1 or 0) < 4)
+        stable = sym in STABLE or sym in RWA or (0.97 <= px <= 1.03 and abs(m30 or 0) < 1.5 and abs(y1 or 0) < 4)
         dup = sym in DUP_SYM or any(w in name.lower() for w in ("wrapped", "staked", "bridged", "restaked"))
         if not c.get("market_cap"):
             continue
