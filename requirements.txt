@@ -3,3 +3,4 @@ requests>=2.31
 yfinance>=1.0,<2
 anthropic>=2.18,<3
 holidays>=0.60
+lxml>=5
