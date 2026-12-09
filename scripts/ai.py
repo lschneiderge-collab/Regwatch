@@ -121,12 +121,17 @@ class GitHubModels:
                 "response_format": {"type": "json_schema",
                                     "json_schema": {"name": "analyse", "strict": True, "schema": schema}},
             }
-            for attempt in range(2):
+            for attempt in range(4):
                 r = self._post(body)
-                if r.status_code == 400 and "response_format" in body and attempt == 0:
+                if r.status_code == 400 and "response_format" in body and body["response_format"]["type"] == "json_schema":
                     body["response_format"] = {"type": "json_object"}  # modèle sans schéma strict
                     continue
+                if r.status_code in (500, 502, 503, 504) and attempt < 2:
+                    time.sleep(20 * (attempt + 1))  # surcharge passagère du modèle
+                    continue
                 break
+            if r.status_code in (500, 502, 503, 504) and model != self.models[-1]:
+                continue  # toujours surchargé : modèle suivant pour ce lot
             if r.status_code in (404, 410) or (r.status_code == 400 and "model" in r.text.lower()):
                 self.models.remove(model)  # modèle retiré du catalogue : on passe au suivant
                 continue
