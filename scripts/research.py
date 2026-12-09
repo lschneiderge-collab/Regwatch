@@ -20,6 +20,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/60
 NOW = datetime.now(timezone.utc)
 
 # Instruments suivis pour les prévisions : symbole Yahoo, écart plausible maximal vs cours (%)
+AI_V = 2
 ASSETS = {"EURUSD": ("EURUSD=X", 25), "USDJPY": ("JPY=X", 30), "USDCHF": ("CHF=X", 25), "EURCHF": ("EURCHF=X", 20),
           "GBPUSD": ("GBPUSD=X", 25), "EURGBP": ("EURGBP=X", 20), "AUDUSD": ("AUDUSD=X", 30), "USDCAD": ("CAD=X", 25),
           "NZDUSD": ("NZDUSD=X", 30), "USDCNY": ("CNY=X", 20), "EURJPY": ("EURJPY=X", 30), "US10Y": ("^TNX", 60)}
@@ -27,16 +28,17 @@ ASSETS = {"EURUSD": ("EURUSD=X", 25), "USDJPY": ("JPY=X", 30), "USDCHF": ("CHF=X
 SYSTEM = """Tu es stratégiste FX et taux. Tu reçois une liste JSON de notes de recherche publiques (id, maison, titre, extrait).
 Pour chacune :
 - "resume" : une phrase en français : la thèse et sa raison principale (ex. « Dollar attendu en baisse : la Fed baisserait plus que la BCE »). N'invente rien : si l'extrait est vide, résume le titre seulement.
-- "theme" : fx, taux, banques_centrales, macro ou autre.
+- "theme" : fx, taux, banques_centrales, macro, matieres_premieres (pétrole, métaux, agricole) ou autre.
 - "vue" : la direction exprimée en quelques mots (ex. « EUR/USD haussier », « Bund 10 ans en baisse ») ; chaîne vide si aucune.
 - "previsions" : uniquement les prévisions chiffrées EXPLICITES du titre ou de l'extrait, sur ces instruments : EURUSD, USDJPY, USDCHF, EURCHF, GBPUSD, EURGBP, AUDUSD, USDCAD, NZDUSD, USDCNY, EURJPY, US10Y (rendement du Treasury 10 ans en %).
   Pour chacune : "actif" (identifiant ci-dessus, paire dans le sens indiqué : USD/JPY → USDJPY), "niveau" (nombre), "date_cible" (AAAA-MM-JJ : fin de trimestre ou d'année si « fin 2027 », « Q2 » → 30 juin, etc.) ou chaîne vide, "horizon_mois" (entier : « dans 3 mois » → 3, « 12-month » → 12) ou 0.
   Une prévision sans date ni horizon n'est pas utilisable : mets date_cible "" et horizon_mois 0. Ne convertis pas une paire inversée toi-même si tu n'es pas sûr : omets-la. Ne devine jamais un niveau.
+Écris un français normal avec ses accents (é, è, à, ê…).
 Réponds uniquement avec {"items": [{"id": ..., "resume": ..., "theme": ..., "vue": ..., "previsions": [{"actif": ..., "niveau": 0, "date_cible": "", "horizon_mois": 0}]}]}."""
 
 SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {
     "id": {"type": "string"}, "resume": {"type": "string"},
-    "theme": {"type": "string", "enum": ["fx", "taux", "banques_centrales", "macro", "autre"]},
+    "theme": {"type": "string", "enum": ["fx", "taux", "banques_centrales", "macro", "matieres_premieres", "autre"]},
     "vue": {"type": "string"},
     "previsions": {"type": "array", "items": {"type": "object", "properties": {
         "actif": {"type": "string", "enum": list(ASSETS)}, "niveau": {"type": "number"},
@@ -128,8 +130,9 @@ def analyse(items: list[dict], houses: dict, ai_cfg: dict, cap: int) -> dict:
     prov = ai.Gemini(ai_cfg) if ai_cfg.get("provider", "gemini") == "gemini" else None
     if not prov or prov.available():
         return {"active": False, "reason": "IA indisponible (clé Gemini absente)"}
-    todo = [i for i in items if "ai" not in i][:cap]
-    done, errors = 0, []
+    need = lambda i: (i.get("ai") or {}).get("v") != AI_V
+    todo = [i for i in items if need(i)][:cap]
+    done, errors, bad = 0, [], 0
     for k in range(0, len(todo), 15):
         batch = todo[k:k + 15]
         payload = [{"id": i["id"], "maison": houses[i["h"]]["n"], "titre": i["t"], "extrait": i["x"][:500]} for i in batch]
@@ -146,6 +149,9 @@ def analyse(items: list[dict], houses: dict, ai_cfg: dict, cap: int) -> dict:
             it = by.get(str(r.get("id")))
             if not it:
                 continue
+            if re.search(r"[\x80-\x9f\ufffd]", json.dumps(r, ensure_ascii=False)):
+                bad += 1  # caractères corrompus renvoyés par le modèle : on réessaiera
+                continue
             fc = []
             for p in r.get("previsions") or []:
                 if p.get("actif") in ASSETS and isinstance(p.get("niveau"), (int, float)) and p["niveau"] > 0:
@@ -155,10 +161,13 @@ def analyse(items: list[dict], houses: dict, ai_cfg: dict, cap: int) -> dict:
                         dc = ""
                     if dc or 0 < hm <= 36:
                         fc.append({"a": p["actif"], "lv": float(p["niveau"]), "dc": dc, "hm": hm})
-            it["ai"] = {"s": str(r.get("resume", ""))[:300], "th": r.get("theme", "autre"), "vu": str(r.get("vue", ""))[:80], "fc": fc[:6]}
+            it["ai"] = {"s": str(r.get("resume", ""))[:300], "th": r.get("theme", "autre"), "vu": str(r.get("vue", ""))[:80], "fc": fc[:6], "v": AI_V}
             done += 1
         time.sleep(ai_cfg.get("pause_seconds", 8))
-    return {"active": True, "done": done, "pending": sum(1 for i in items if "ai" not in i), "errors": errors[:3]}
+    for i in items:
+        if i.get("ai") and re.search(r"[\x80-\x9f\ufffd]", i["ai"].get("s", "")):
+            del i["ai"]
+    return {"active": True, "done": done, "corrupted": bad, "pending": sum(1 for i in items if need(i)), "errors": errors[:3]}
 
 
 def _hist(sym: str):

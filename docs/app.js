@@ -617,7 +617,7 @@ function render() {
 }
 
 /* ---------- Analyses (recherche de marché) ---------- */
-const TH = {fx: 'Change', taux: 'Taux', banques_centrales: 'Banques centrales', macro: 'Macro', autre: 'Autre'};
+const TH = {fx: 'Change', taux: 'Taux', banques_centrales: 'Banques centrales', macro: 'Macro', matieres_premieres: 'Matières premières', autre: 'Autre'};
 const AS = {EURUSD: 'EUR/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', EURCHF: 'EUR/CHF', GBPUSD: 'GBP/USD', EURGBP: 'EUR/GBP', AUDUSD: 'AUD/USD', USDCAD: 'USD/CAD', NZDUSD: 'NZD/USD', USDCNY: 'USD/CNY', EURJPY: 'EUR/JPY', US10Y: 'Treasury 10 ans (%)'};
 function medals(hid) {
   const r = (research?.recog || []).filter(x => x.h === hid && x.r <= 5).sort((a, b) => b.y - a.y || a.r - b.r);
@@ -633,11 +633,11 @@ function renderResearch() {
     const items = research.items || [];
     const opts = [['all', 'Tout'], ['fc', 'Avec prévision'], ...Object.entries(TH).filter(([k]) => items.some(i => i.ai?.th === k)), ...research.houses.filter(h => items.some(i => i.h === h.id)).map(h => ['h:' + h.id, h.n])];
     $('#rs-f').innerHTML = opts.map(([v, l]) => `<button class="chip${ui.rsF === v ? ' on' : ''}" data-rsf="${esc(v)}">${esc(l)}</button>`).join('');
-    const keep = i => ui.rsF === 'all' || (ui.rsF === 'fc' ? i.ai?.fc?.length : ui.rsF.startsWith('h:') ? i.h === ui.rsF.slice(2) : i.ai?.th === ui.rsF);
+    const keep = i => ui.rsF === 'all' ? !['matieres_premieres', 'autre'].includes(i.ai?.th) : ( (ui.rsF === 'fc' ? i.ai?.fc?.length : ui.rsF.startsWith('h:') ? i.h === ui.rsF.slice(2) : i.ai?.th === ui.rsF));
     const list = items.filter(keep).slice(0, 80);
     $('#rs-list').innerHTML = list.map(i => `<div class="rs"><div class="rs-h"><b>${esc(nm(i.h))}</b>${medals(i.h)}<span>${esc(day(i.d.slice(0, 10)))}</span>${i.ai ? `<span>· ${esc(TH[i.ai.th] || '')}</span>` : ''}</div>
         <a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}</a>
-        ${i.ai && i.ai.s !== i.t ? `<p>${esc(i.ai.s)}</p>` : ''}
+        ${i.ai?.s && i.ai.s !== i.t ? `<p>${esc(i.ai.s)}</p>` : ''}
         ${i.ai?.vu ? `<span class="vu">${esc(i.ai.vu)}</span>` : ''}
         ${(i.ai?.fc || []).map(f => `<span class="vu">🎯 ${esc(AS[f.a] || f.a)} ${fmt(f.lv, f.a)} ${f.dc ? 'au ' + esc(day(f.dc)) : 'à ' + f.hm + ' mois'}</span>`).join(' ')}
         ${!i.ai ? '<p class="hint">Analyse IA en attente.</p>' : ''}</div>`).join('') || '<p class="empty">Aucune note.</p>';
@@ -662,7 +662,8 @@ function renderResearch() {
   }
   const S = research.scores || [];
   const rec = (research.recog || []).filter(x => x.r <= 10);
-  const types = [...new Set(rec.map(x => x.y + '|' + x.ty))].sort().reverse();
+  const major = t => /major/i.test(t) ? 0 : 1;
+  const types = [...new Set(rec.map(x => x.y + '|' + x.ty))].sort((a, b) => major(a) - major(b) || b.localeCompare(a));
   $('#rs-list').innerHTML = `<p class="grp">Notre historique de prévisions</p>
     ${S.length ? `<table class="sc"><tr><th>Maison</th><th>Échues</th><th>Bon sens</th><th>Écart médian</th><th>En cours</th></tr>${S.map(x => `<tr><td>${esc(nm(x.h))}</td><td>${x.n}</td><td>${x.hit == null ? '—' : x.hit + ' %'}</td><td>${x.med == null ? '—' : x.med + ' %'}</td><td>${x.open}</td></tr>`).join('')}</table>` : '<p class="empty">Pas encore de prévision enregistrée.</p>'}
     <p class="hint">Calculé par l'app à partir des prévisions publiques relevées depuis le 9.12.2026. En dessous d'une vingtaine de prévisions échues par maison, le résultat relève du hasard : il faut 6 à 12 mois pour qu'il signifie quelque chose.</p>
