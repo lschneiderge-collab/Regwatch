@@ -460,7 +460,7 @@ def _at(obs: list[tuple[str, float]], days: int) -> float | None:
 TENORS = [("3M", 0.25), ("1A", 1), ("2A", 2), ("5A", 5), ("10A", 10), ("30A", 30)]
 US_IDS = {"3M": "DGS3MO", "1A": "DGS1", "2A": "DGS2", "5A": "DGS5", "10A": "DGS10", "30A": "DGS30"}
 EU_IDS = {"3M": "SR_3M", "1A": "SR_1Y", "2A": "SR_2Y", "5A": "SR_5Y", "10A": "SR_10Y", "30A": "SR_30Y"}
-CH_IDS = {"1A": "1J", "2A": "2J", "5A": "5J", "10A": "10J0", "30A": "30J"}
+CH_IDS = {"1A": "1J", "2A": "2J", "5A": "5J", "10A": "10J", "30A": "30J"}
 
 LIQ = [
     # id FRED, libellé, unité, diviseur, explication
@@ -500,11 +500,9 @@ def _treasury() -> dict:
     return out
 
 
-def _nyfed(kind: str) -> list:
+def _nyfed_rp(kind: str) -> list:
     """Montants quotidiens acceptés aux opérations de pension de la Fed de New York (milliards USD)."""
-    end = date.today()
-    r = _get(f"https://markets.newyorkfed.org/api/rp/{kind}/all/results/search.json",
-             params={"startDate": (end - timedelta(days=400)).isoformat(), "endDate": end.isoformat()})
+    r = _get(f"https://markets.newyorkfed.org/api/rp/{kind}/all/results/last/400.json")
     j = r.json()
     ops = (j.get("repo") or {}).get("operations") or []
     if not ops:
@@ -558,9 +556,22 @@ def macro() -> tuple[dict, dict]:
     except Exception as exc:
         failed.append(f"courbe EUR : {str(exc)[:90]}")
     try:
-        ch = {}
-        for t, k in CH_IDS.items():
-            ch[t] = _snb("rendoblid", k)
+        # Taux au comptant (zéro-coupon) des emprunts de la Confédération ; l'ancien cube rendoblid s'arrête en juillet 2025
+        r = _get("https://data.snb.ch/api/cube/rendeiduebd/data/csv/en",
+                 params={"dimSel": "D0(CHF),D1(" + ",".join(CH_IDS.values()) + ")",
+                         "fromDate": (date.today() - timedelta(days=420)).isoformat()})
+        ch, seen = {}, set()
+        for row in csv.reader([l for l in r.text.splitlines() if l.count(";") >= 3], delimiter=";"):
+            row = [c.strip('"') for c in row]
+            seen.add(row[1] + "/" + row[2])
+            if row[1] == "CHF" and row[3]:
+                try:
+                    ch.setdefault(row[2], []).append((row[0], float(row[3])))
+                except ValueError:
+                    pass
+        ch = {t: sorted(ch[k]) for t, k in CH_IDS.items() if ch.get(k)}
+        if not ch:
+            raise ValueError(f"aucune donnée, dimensions vues : {sorted(seen)[:12]}")
         curves["CHF"] = ch
     except Exception as exc:
         failed.append(f"courbe CHF : {str(exc)[:160]}")
@@ -594,8 +605,8 @@ def macro() -> tuple[dict, dict]:
     if fred_ok:
         src += [(sid, label, unit, why, (lambda sid=sid, div=div: [(d, v / div) for d, v in _fred(sid, 800)])) for sid, label, unit, div, why in LIQ]
     else:
-        src += [("RRP", "Reverse repo de la Fed (ON RRP)", "Md USD", "Liquidité excédentaire parquée à la Fed. Proche de 0 = coussin épuisé, les tensions repo deviennent plus probables.", lambda: _nyfed("reverserepo")),
-                ("SRF", "Repo permanent de la Fed (SRF)", "Md USD", "Recours au guichet repo de la Fed. Un montant élevé (fins de mois, de trimestre) = repo sous tension.", lambda: _nyfed("repo"))]
+        src += [("RRP", "Reverse repo de la Fed (ON RRP)", "Md USD", "Liquidité excédentaire parquée à la Fed. Proche de 0 = coussin épuisé, les tensions repo deviennent plus probables.", lambda: _nyfed_rp("reverserepo")),
+                ("SRF", "Repo permanent de la Fed (SRF)", "Md USD", "Recours au guichet repo de la Fed. Un montant élevé (fins de mois, de trimestre) = repo sous tension.", lambda: _nyfed_rp("repo"))]
     src += [(sym, label, unit, why, (lambda sym=sym: _yahoo(sym))) for sym, label, unit, why in YH]
     for sid, label, unit, why, fn in src:
         try:

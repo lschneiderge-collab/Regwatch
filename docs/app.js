@@ -12,7 +12,7 @@ try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } ca
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 const ui = {cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []}, macro = null;
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,7 +25,8 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s, f, c, r, cr, cp] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto'), getJSON('components')]);
+  const [n, m, s, f, c, r, cr, cp, mc] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto'), getJSON('components'), getJSON('macro')]);
+  if (mc.status === 'fulfilled') macro = mc.value;
   if (c.status === 'fulfilled') cal = c.value;
   if (r.status === 'fulfilled') rates = r.value;
   if (cr.status === 'fulfilled') crypto = cr.value;
@@ -260,6 +261,69 @@ function ratesHTML() {
     <p class="hint">Sources : BCE, Fed de New York, Banque d'Angleterre, BNS. Données officielles publiées avec un jour de décalage.</p>`;
 }
 
+/* ---------- Courbes de taux, liquidité, positionnement ---------- */
+const CCYC = {USD: '#4e9af1', EUR: '#f2b134', CHF: '#e0342a'};
+const pb = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + ' pb';
+const pct2 = v => v == null ? '—' : v.toLocaleString('fr-CH', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' %';
+function curvesHTML() {
+  const cv = macro.curves || {}, ccys = Object.keys(cv);
+  if (!ccys.length) return '';
+  const W = 340, H = 170, L = 34, R = 10, T = 10, B = 22;
+  const all = ccys.flatMap(c => cv[c].pts.flatMap(p => [p.v, p.m1].filter(v => v != null)));
+  const lo = Math.floor(Math.min(...all, 0) * 2) / 2, hi = Math.ceil(Math.max(...all) * 2) / 2;
+  const sx = x => L + Math.sqrt(x / 30) * (W - L - R), sy = v => T + (hi - v) / (hi - lo || 1) * (H - T - B);
+  const ticks = [];
+  for (let v = lo; v <= hi + 1e-9; v += (hi - lo) > 3 ? 1 : 0.5) ticks.push(v);
+  const line = (c, k) => cv[c].pts.filter(p => p[k] != null).map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p[k]).toFixed(1)}`).join('');
+  const svg = `<svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Courbes de taux">
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" class="gl${v === 0 ? ' z' : ''}"/><text x="${L - 4}" y="${sy(v) + 3}" text-anchor="end">${v.toLocaleString('fr-CH')}</text>`).join('')}
+    ${[['3M', .25], ['1A', 1], ['2A', 2], ['5A', 5], ['10A', 10], ['30A', 30]].map(([t, x]) => `<text x="${sx(x)}" y="${H - 6}" text-anchor="middle">${t}</text>`).join('')}
+    ${ccys.map(c => `<path d="${line(c, 'm1')}" fill="none" stroke="${CCYC[c]}" stroke-width="1.2" stroke-dasharray="3 3" opacity=".55"/>
+      <path d="${line(c, 'v')}" fill="none" stroke="${CCYC[c]}" stroke-width="2.2"/>
+      ${cv[c].pts.map(p => `<circle cx="${sx(p.x)}" cy="${sy(p.v)}" r="2.6" fill="${CCYC[c]}"/>`).join('')}`).join('')}</svg>`;
+  const row = c => {
+    const x = cv[c], t = k => x.pts.find(p => p.t === k);
+    const d = p => p && p.m1 != null ? pb((p.v - p.m1) * 100) : '—';
+    return `<tr><th><i style="background:${CCYC[c]}"></i>${c}<small>au ${esc(day(x.at))}</small></th>
+      <td>${pct2(t('2A')?.v)}<small>${d(t('2A'))}</small></td><td>${pct2(t('10A')?.v)}<small>${d(t('10A'))}</small></td>
+      <td class="${x.s210 < 0 ? 'down' : ''}-t"><b>${pb(x.s210)}</b><small>${pb(x.s210m1)}</small></td></tr>`;
+  };
+  const sp = (macro.spreads || []).map(x => `<div class="rt"><div class="rt-n">${esc(x.n)}<small>Variation sur 1 mois : ${pb(x.m1)}</small></div><div></div>
+      <div class="rt-v"><b>${pb(x.v)}</b></div></div>`).join('');
+  return `<p class="grp">Courbes de taux d'État</p><div class="curve-box">${svg}
+    <div class="cleg">${ccys.map(c => `<span><i style="background:${CCYC[c]}"></i>${c}</span>`).join('')}<span>pointillé = il y a 1 mois</span></div>
+    <table class="ctab"><tr><th></th><th>2 ans</th><th>10 ans</th><th>Pente 2-10 ans</th></tr>${ccys.map(row).join('')}</table></div>
+    <p class="grp">Écarts de taux à 2 ans</p><div class="rates">${sp}</div>
+    <p class="hint">L'écart à 2 ans suit les anticipations de politique monétaire : il guide le différentiel de portage (carry) et les points de terme FX. Une pente 2-10 ans négative (courbe inversée) signale un marché qui anticipe des baisses de taux.
+    Sources : Trésor américain (rendements au pair), BCE (courbe AAA zone euro, zéro-coupon), BNS (Confédération, zéro-coupon). Les méthodes diffèrent légèrement, les comparaisons restent indicatives.</p>`;
+}
+function liqHTML() {
+  const L = macro.liq || [];
+  if (!L.length) return '';
+  const f = (v, u) => v == null ? '—' : v.toLocaleString('fr-CH', {maximumFractionDigits: u === 'Md USD' ? 0 : 2}) + (u === '%' ? ' %' : u === 'Md USD' ? ' Md' : '');
+  const dv = (v, u) => v == null ? '—' : (v > 0 ? '+' : '') + f(v, u);
+  return `<p class="grp">Liquidité et stress</p><div class="rates">${L.map(x => `<div class="rt liq">
+      <div class="rt-n">${esc(x.n)}<small>au ${esc(day(x.at))}</small></div>
+      <svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(x.h, 64, 28)}" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>
+      <div class="rt-v"><b>${f(x.v, x.u)}</b><small>1S ${dv(x.w1, x.u)} · 1M ${dv(x.m1, x.u)}</small></div>
+      <p class="why">${esc(x.why)}</p></div>`).join('')}</div>
+    <p class="hint">Courbe sur un an. Sources : Fed de New York (opérations de pension), Yahoo (indices de volatilité, dollar, ETF high yield, différé).</p>`;
+}
+function cotHTML() {
+  const C = macro.cot || [];
+  if (!C.length) return '<p class="empty">Positionnement indisponible.</p>';
+  const k = v => (v > 0 ? '+' : '') + (v / 1000).toLocaleString('fr-CH', {maximumFractionDigits: 1}) + ' k';
+  return `<p class="grp">Positionnement des fonds spéculatifs (CFTC)<small> au ${esc(day(C[0].at))}</small></p>
+    <div class="cot">${C.map(x => {
+      const ext = x.idx <= 10 ? 'Extrême vendeur' : x.idx >= 90 ? 'Extrême acheteur' : '';
+      return `<div class="cot-r"><div class="cot-h"><b>${esc(x.c)}</b><span class="${cls(x.lev)}-t">${k(x.lev)} contrats</span><small>1S <span class="${cls(x.levw)}-t">${k(x.levw)}</span></small>${ext ? `<em>${ext}</em>` : ''}</div>
+        <div class="cot-bar" title="Indice de positionnement sur 3 ans"><i style="left:${x.idx}%"></i></div>
+        <div class="cot-f"><span>Indice 3 ans : <b>${x.idx}</b>/100</span><span>Gérants d'actifs : ${k(x.am)}</span></div></div>`;
+    }).join('')}</div>
+    <p class="hint">Position nette (achats moins ventes) des « leveraged funds » sur les futures CME, contre USD. Positif = acheteurs de la devise. L'indice situe la position actuelle entre le minimum (0) et le maximum (100) des 3 dernières années : sous 10 ou au-dessus de 90, le marché est très chargé d'un côté et un retournement brutal (short squeeze) devient plus probable.
+    Données arrêtées au mardi, publiées le vendredi soir par la CFTC : elles ont 3 à 10 jours de retard.</p>`;
+}
+
 /* ---------- Cartes thermiques (mosaïque) ---------- */
 // Algorithme « squarified » : tuiles aussi carrées que possible, aire proportionnelle au poids.
 function squarify(items, x, y, w, h) {
@@ -359,7 +423,15 @@ function renderMarkets() {
   const zones = Object.entries(news.zones || {}).filter(([z]) => zoneOn(z) && markets.items.some(i => i.zone === z));
   chips('#mk-zones', [['all', 'Toutes zones'], ...zones], ui.mZone, 'mzone');
   const inZone = markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone));
-  chips('#mk-cats', [['all', 'Tout'], ...Object.entries(markets.categories).filter(([c]) => inZone.some(i => i.cat === c))], ui.mCat, 'mcat');
+  const virt = macro ? [...(Object.keys(macro.curves || {}).length || macro.liq?.length ? [['taux', 'Taux & liquidité']] : []), ...(macro.cot?.length ? [['cot', 'Positionnement FX']] : [])] : [];
+  chips('#mk-cats', [['all', 'Tout'], ...Object.entries(markets.categories).filter(([c]) => inZone.some(i => i.cat === c)), ...virt], ui.mCat, 'mcat');
+  if (ui.mCat === 'taux' || ui.mCat === 'cot') {
+    $('#mk-view').hidden = true; $('#mk-period').hidden = true;
+    $('#mk-movers').innerHTML = '';
+    $('#mk-list').innerHTML = ui.mCat === 'taux' ? curvesHTML() + liqHTML() : cotHTML();
+    return;
+  }
+  $('#mk-period').hidden = false;
   document.querySelectorAll('#mk-period button').forEach(b => b.classList.toggle('on', b.dataset.v === st.period));
   const isMap = ['indices', 'crypto'].includes(ui.mCat);
   $('#mk-view').hidden = !isMap;
