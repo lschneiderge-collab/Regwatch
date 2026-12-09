@@ -39,6 +39,8 @@
       <button data-v="all" class="on">Tout</button><button data-v="prio">Priorité</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button>
     </div>
     <div id="dossier"></div>
+    <div class="tools" id="news-tools"></div>
+    <p class="hint swipe-hint">Glisser à gauche : vu · à droite : à lire ⭐</p>
     <div id="news-list"></div>
   </section>
 
@@ -75,7 +77,9 @@
     <div class="card" id="set-cats"></div>
     <h2>Analyse IA</h2>
     <p class="hint">Résumés en français et priorité selon tes activités suivies : change (FX), dérivés et repo. Le filtre « Priorité » de la Veille les regroupe.</p>
-    <div class="card"><p class="tg" id="ai-status" style="margin:0">—</p></div>
+    <div class="card"><p class="tg" id="ai-status" style="margin:0">—</p>
+      <label class="tg"><span>Marquer vues les news hors périmètre<small>Priorité 0 selon l'IA. Désactivé par défaut : l'IA peut se tromper.</small></span>
+      <span class="sw"><input type="checkbox" id="auto-seen0"><i></i></span></label></div>
     <h2>Sources</h2>
     <p class="hint" id="src-summary"></p>
     <div class="card" id="set-sources"></div>
@@ -87,6 +91,17 @@
     <p class="hint">Cours issus de Yahoo Finance via yfinance (non officiel, usage personnel), en différé, clôture quotidienne. Ce n'est pas un outil de trading.</p>
   </section>
 </main>
+<div id="toast" class="toast" hidden></div>
+<div id="triage" class="triage" hidden role="dialog" aria-label="Tri rapide">
+  <div class="tr-top"><button id="tr-close" aria-label="Fermer">✕</button><b>Tri rapide</b><span id="tr-count"></span></div>
+  <div class="tr-wrap"><div class="tr-bg"><span class="sw-l">⭐ À lire</span><span class="sw-r">✓ Vu</span></div><div id="tr-card"></div></div>
+  <div class="tr-actions" id="tr-actions">
+    <button data-tr="seen" class="b-seen">✓ Vu</button>
+    <button data-tr="save" class="b-save">⭐ À lire</button>
+    <button data-tr="open" class="b-open">Ouvrir ↗</button>
+    <button data-tr="skip" class="b-skip">Passer</button>
+  </div>
+</div>
 
 <nav class="tabs" id="tabs">
   <button data-tab="news" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>

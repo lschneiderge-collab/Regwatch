@@ -159,3 +159,54 @@ h2{font:600 20px/1.2 "Inter Tight",sans-serif;margin:26px 0 6px}
 .docs .btn{display:block;text-align:center;padding:11px 12px;border-radius:10px;background:var(--red);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
 .docs .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .hint.warn{color:var(--down)}
+
+/* --- tri des news : niveaux, gestes, compact, tri rapide --- */
+.item{border-left:5px solid transparent}
+.item.lv3{border-left-color:var(--red)}
+.item.lv2{border-left-color:#f08a24}
+.item.lv1,.item.lv0{border-left-color:var(--line)}
+.item.read>*{opacity:.55}
+.swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden}
+.swipe>.item{margin:0;transition:transform .18s ease;touch-action:pan-y}
+.sw-bg,.tr-bg{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:700;border-radius:14px;background:var(--chip);color:var(--muted)}
+.go-l .sw-bg,.go-l>.tr-bg{background:var(--up);color:#fff}
+.go-r .sw-bg,.go-r>.tr-bg{background:#f08a24;color:#fff}
+.seen{position:absolute;top:44px;right:4px;width:44px;height:40px;display:grid;place-items:center;color:var(--muted);font-size:18px;font-weight:700}
+.tools{display:flex;gap:8px;margin:10px 0 2px}
+.tool{min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel2);font-weight:600;font-size:14px}
+.tool.main{background:var(--red);color:#fff;flex:1}
+.tool.main:disabled{opacity:.4}
+.tool .n{margin-left:8px;background:#fff3;border-radius:8px;padding:1px 7px;font-size:12px}
+.tool.on{background:var(--ink);color:var(--bg)}
+.swipe-hint{margin:4px 0 8px;font-size:12px}
+.more.ghost{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+body.compact .item{padding:8px 12px 8px}
+body.compact .item .tags,body.compact .item .prio{display:none}
+body.compact .item .it-t{font-size:15px;margin:2px 0 1px}
+body.compact .item .it-s{-webkit-line-clamp:1;font-size:13px}
+body.compact .seen{top:28px;height:34px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(76px + var(--safe-b));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;box-shadow:0 6px 20px #0005;font-size:14px}
+.toast button{color:#ff8a80;font-weight:700;min-height:32px}
+body.noscroll{overflow:hidden}
+.triage{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px calc(var(--safe-b) + 12px)}
+.tr-top{display:flex;align-items:center;gap:12px;min-height:44px}
+.tr-top b{flex:1;font-size:18px}
+.tr-top button{width:44px;height:44px;font-size:20px}
+.tr-top span{color:var(--muted);font-size:14px}
+.tr-wrap{position:relative;flex:1;margin:8px 0 12px;min-height:0}
+#tr-card{position:absolute;inset:0;transition:transform .18s ease;touch-action:pan-y}
+.tr-in{height:100%;overflow:auto;background:var(--panel2);border-radius:16px;padding:16px;border-left:6px solid var(--line)}
+.tr-in.lv3{border-left-color:var(--red)}.tr-in.lv2{border-left-color:#f08a24}
+.tr-t{font-size:20px;font-weight:700;line-height:1.3;margin:10px 0 6px}
+.tr-s{font-size:16px;line-height:1.45;margin:10px 0}
+.tr-s.muted{color:var(--muted);font-size:14px}
+.prio.p0{background:var(--chip);color:var(--muted)}
+.tr-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tr-actions button{min-height:52px;border-radius:12px;font-weight:700;font-size:16px;background:var(--panel2)}
+.tr-actions .b-seen{background:#f08a24;color:#fff}
+.tr-actions .b-save{background:var(--up);color:#fff}
+.tr-end{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;font-size:18px}
+.tr-end p:first-child{font-size:56px;margin:0;color:var(--up)}
+body.noscroll .toast{top:calc(env(safe-area-inset-top,0px) + 56px);bottom:auto}
+.tr-s.muted{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.item .it-t{padding-right:34px}

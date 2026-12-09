@@ -6,7 +6,7 @@ const KEY = 'regwatch.v1';
 const PAGE = 40;
 
 /* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
-const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS'};
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false};
 let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
@@ -32,6 +32,8 @@ async function load() {
   if (s.status === 'fulfilled') status = s.value;
   if (!st.zones) st.zones = Object.keys(news.zones || {});
   if (!st.lastSeen && news.updated) { st.lastSeen = news.updated; persist(); }
+  if (st.autoSeen0) for (const i of news.items) if (i.ai && i.ai.p === 0 && !st.read[i.id]) st.read[i.id] = Date.now();
+  persist();
   const since = st.lastSeen;
   ui.newCount = since ? news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id]).length : 0;
   $('#refresh').classList.remove('spin');
@@ -88,15 +90,17 @@ function newsFiltered(ignoreCat) {
     (st.mode === 'all' || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
     (!q || (i.t + ' ' + i.s + ' ' + (i.ai ? i.ai.s : '') + ' ' + i.sn).toLowerCase().includes(q)));
 }
+const prioOf = i => i.ai ? i.ai.p : (i.c.some(c => FOCUS.includes(c)) ? 2 : 1);
 function itemHTML(i) {
   const read = st.read[i.id], saved = st.saved[i.id];
-  return `<a class="item${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
+  return `<div class="swipe" data-sw="${esc(i.id)}"><div class="sw-bg"><span class="sw-l">⭐ À lire</span><span class="sw-r">✓ Vu</span></div><a class="item lv${prioOf(i)}${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
     <div class="it-h">${read ? '' : '<span class="dot" aria-label="non lu"></span>'}<span class="z">${esc(i.z)}</span><span class="src">${esc(i.sn)}</span><span>· ${esc(rel(i.d))}</span></div>
     <p class="it-t">${esc(i.t)}</p>
     ${i.ai && i.ai.p >= 2 ? `<p class="prio p${i.ai.p}">${i.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${i.ai.w ? ' · ' + esc(i.ai.w) : ''}</p>` : ''}
     ${i.ai ? `<p class="it-s ai">${esc(i.ai.s)}</p>` : i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}
     <div class="tags">${i.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div>
-    <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button></a>`;
+    <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button>
+    ${read ? '' : `<button class="seen" data-seen="${esc(i.id)}" aria-label="Marquer comme vu">✓</button>`}</a></div>`;
 }
 function grouped(items) {
   let last = '', out = '';
@@ -117,10 +121,15 @@ function renderNews() {
   document.querySelectorAll('#news-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mode));
   renderDossier();
   const list = newsFiltered(false);
+  const unread = list.filter(i => !st.read[i.id]).length;
+  document.body.classList.toggle('compact', !!st.compact);
+  $('#news-tools').innerHTML = `<button class="tool main" id="triage-open"${unread ? '' : ' disabled'}>⚡ Tri rapide<span class="n">${unread}</span></button>
+    <button class="tool${st.compact ? ' on' : ''}" id="compact">${st.compact ? '☰ Détaillé' : '≡ Compact'}</button>`;
   $('#news-list').innerHTML = !news.items.length
     ? '<p class="empty">Aucune donnée pour l’instant.<br>La première collecte GitHub Actions remplit cette liste.</p>'
     : !list.length ? '<p class="empty">Rien ne correspond à ces filtres.</p>'
-    : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '');
+    : grouped(list.slice(0, ui.limit)) + (list.length > ui.limit ? `<button class="more" id="more">Afficher plus (${list.length - ui.limit})</button>` : '')
+      + (unread ? `<button class="more ghost" id="seen-all">✓ Tout marquer vu (${unread} non lues dans cette sélection)</button>` : '');
 }
 
 /* ---------- Dossiers suivis (T+1, Bâle III UE, MiCA…) ---------- */
@@ -289,6 +298,7 @@ const toggle = (key, label, sub, on) => `<label class="tg"><span>${esc(label)}${
   <span class="sw"><input type="checkbox" data-${key} ${on ? 'checked' : ''}><i></i></span></label>`;
 function renderSettings() {
   $('#set-zones').innerHTML = Object.entries(news.zones || {}).map(([z, l]) => toggle(`zone="${esc(z)}"`, l, '', zoneOn(z))).join('') || '<p class="hint" style="padding:14px">Disponible après la première collecte.</p>';
+  $('#auto-seen0').checked = !!st.autoSeen0;
   $('#set-cats').innerHTML = news.categories.map(c => toggle(`cat="${esc(c.id)}"`, c.label, '', !st.hiddenCats.includes(c.id))).join('');
   if (status) {
     const ok = status.feeds.filter(f => f.ok).length, m = status.markets || {};
@@ -316,11 +326,112 @@ function render() {
   ({news: renderNews, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
 }
 
+/* ---------- vu / à lire, annulation ---------- */
+let undoTimer;
+function act(ids, kind) {
+  const prev = ids.map(id => ({id, r: st.read[id], s: st.saved[id]}));
+  for (const id of ids) {
+    st.read[id] = Date.now();
+    if (kind === 'save') st.saved[id] = news.items.find(i => i.id === id) || st.saved[id];
+  }
+  ui.newCount = Math.max(0, ui.newCount - ids.length);
+  persist();
+  const msg = kind === 'save' ? 'Ajoutée à « À lire » (Suivis)' : ids.length > 1 ? `${ids.length} news marquées vues` : 'Marquée vue';
+  toast(msg, () => {
+    for (const p of prev) {
+      if (p.r) st.read[p.id] = p.r; else delete st.read[p.id];
+      if (p.s) st.saved[p.id] = p.s; else delete st.saved[p.id];
+    }
+    persist(); if (triage) triage.i = Math.max(0, triage.i - 1); render(); if (triage) drawTriage();
+  });
+}
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button id="undo">Annuler</button>' : ''}`;
+  t.hidden = false; t._undo = undo;
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => { t.hidden = true; t._undo = null; }, 5000);
+}
+
+/* ---------- tri rapide ---------- */
+let triage = null;
+function openTriage() {
+  const q = newsFiltered(false).filter(i => !st.read[i.id])
+    .sort((a, b) => prioOf(b) - prioOf(a) || (b.d > a.d ? 1 : -1));
+  triage = {q, i: 0, done: 0};
+  $('#triage').hidden = false; document.body.classList.add('noscroll'); drawTriage();
+}
+function closeTriage() { triage = null; $('#triage').hidden = true; document.body.classList.remove('noscroll'); render(); }
+function drawTriage() {
+  const box = $('#tr-card'), it = triage.q[triage.i], left = triage.q.length - triage.i;
+  $('#tr-count').textContent = it ? `${left} restante${left > 1 ? 's' : ''}` : 'Terminé';
+  if (!it) {
+    box.innerHTML = `<div class="tr-end"><p>✓</p><p>File vidée.</p><button class="tool main" id="tr-close2">Retour à la Veille</button></div>`;
+    $('#tr-actions').hidden = true; return;
+  }
+  $('#tr-actions').hidden = false;
+  const p = prioOf(it);
+  box.innerHTML = `<div class="tr-in lv${p}">
+    <div class="it-h"><span class="z">${esc(it.z)}</span><span class="src">${esc(it.sn)}</span><span>· ${esc(rel(it.d))}</span></div>
+    <p class="tr-t">${esc(it.t)}</p>
+    ${it.ai && it.ai.p >= 2 ? `<p class="prio p${it.ai.p}">${it.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${it.ai.w ? ' · ' + esc(it.ai.w) : ''}</p>` : it.ai ? `<p class="prio p0">${it.ai.p === 1 ? 'Intérêt faible' : 'Hors périmètre'}</p>` : ''}
+    ${it.ai ? `<p class="tr-s">${esc(it.ai.s)}</p>` : ''}
+    ${it.s && (!it.ai || it.s !== it.ai.s) ? `<p class="tr-s muted">${esc(it.s)}</p>` : ''}
+    <div class="tags">${it.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div></div>`;
+  box.style.transform = '';
+}
+function triageDo(kind) {
+  const it = triage.q[triage.i];
+  if (!it) return;
+  if (kind === 'open') { window.open(it.u, '_blank', 'noopener'); act([it.id], 'seen'); }
+  else if (kind !== 'skip') act([it.id], kind);
+  triage.i++; drawTriage();
+}
+
+/* ---------- glisser (Veille et tri rapide) ---------- */
+let sw = null;
+document.addEventListener('touchstart', e => {
+  const el = e.target.closest('.swipe > .item, #tr-card');
+  const x = e.touches[0].clientX;
+  if (!el || x < 24 || x > innerWidth - 24) return; // bords : geste « retour » d'iOS
+  sw = {el, x0: x, y0: e.touches[0].clientY, dx: 0, on: false};
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  if (!sw) return;
+  const dx = e.touches[0].clientX - sw.x0, dy = e.touches[0].clientY - sw.y0;
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (Math.abs(dx) > 12) sw.on = true; else return; }
+  e.preventDefault();
+  sw.dx = dx; sw.el.style.transition = 'none'; sw.el.style.transform = `translateX(${dx}px)`;
+  const wrap = sw.el.parentElement; wrap.classList.toggle('go-l', dx > 80); wrap.classList.toggle('go-r', dx < -80);
+}, {passive: false});
+document.addEventListener('touchend', () => {
+  if (!sw) return;
+  const {el, dx, on} = sw; sw = null;
+  if (!on) return;
+  el.style.transition = ''; el._swiped = Date.now();
+  const kind = dx < -80 ? 'seen' : dx > 80 ? 'save' : null;
+  el.parentElement.classList.remove('go-l', 'go-r');
+  if (!kind) { el.style.transform = ''; return; }
+  el.style.transform = `translateX(${dx < 0 ? -innerWidth : innerWidth}px)`;
+  setTimeout(() => {
+    if (el.id === 'tr-card') triageDo(kind);
+    else { act([el.dataset.id], kind); render(); }
+  }, 180);
+});
+
 /* ---------- interactions ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a');
   if (!t) return;
   const d = t.dataset;
+  const card = t.closest('.item, #tr-card');
+  if (card && card._swiped && Date.now() - card._swiped < 400) { e.preventDefault(); return; }
+  if (d.seen) { e.preventDefault(); e.stopPropagation(); act([d.seen], 'seen'); render(); return; }
+  if (t.id === 'undo') { const u = $('#toast')._undo; $('#toast').hidden = true; if (u) u(); return; }
+  if (t.id === 'seen-all') { act(newsFiltered(false).filter(i => !st.read[i.id]).map(i => i.id), 'seen'); render(); return; }
+  if (t.id === 'compact') { st.compact = !st.compact; persist(); render(); return; }
+  if (t.id === 'triage-open') { openTriage(); return; }
+  if (t.id === 'tr-close' || t.id === 'tr-close2') { closeTriage(); return; }
+  if (d.tr) { triageDo(d.tr); return; }
   if (d.star) {
     e.preventDefault(); e.stopPropagation();
     const item = news.items.find(i => i.id === d.star) || st.saved[d.star];
@@ -354,6 +465,7 @@ document.addEventListener('change', e => {
     const z = new Set(st.zones); e.target.checked ? z.add(d.zone) : z.delete(d.zone); st.zones = [...z];
     ui.nZone = ui.mZone = 'all';
   }
+  if (e.target.id === 'auto-seen0') { st.autoSeen0 = e.target.checked; persist(); load(); return; }
   if (d.cat) {
     const c = new Set(st.hiddenCats); e.target.checked ? c.delete(d.cat) : c.add(d.cat); st.hiddenCats = [...c];
   }
