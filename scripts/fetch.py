@@ -320,7 +320,7 @@ def update_funds() -> dict:
         "categories": cfg["categories"],
         "items": rows,
     })
-    bad_docs = [r["s"] for r in rows if r.get("doc") and r.get("doc_ok") not in (200, 403)]
+    bad_docs = [r["s"] for r in rows if r.get("doc") and r.get("doc_ok") not in (200, 403, 406)]
     return {"ok": True, "n": len(rows), "failed": failed, "bad_docs": bad_docs}
 
 

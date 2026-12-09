@@ -254,7 +254,7 @@ function renderFunds() {
         <div class="kv">${kv.map(([l, v, n]) => `<div>${esc(l)}<b class="${n == null ? '' : cls(n) + '-t'}">${esc(v)}</b></div>`).join('')}</div>
         <div class="docs">${f.doc ? `<a class="btn" href="${esc(f.doc)}" target="_blank" rel="noopener">📄 Fiche produit, DIC, prospectus${f.doc.includes('justetf') ? ' (justETF)' : ' (émetteur)'}</a>` : ''}
           <a class="btn ghost" href="https://www.google.com/search?q=${encodeURIComponent(`${f.isin || f.s} ${f.n} factsheet pdf`)}" target="_blank" rel="noopener">Rechercher la dernière factsheet</a></div>
-        ${f.doc && f.doc_ok != null && ![200, 403].includes(f.doc_ok) ? '<p class="hint warn">Lien de fiche à vérifier (dernier contrôle en échec) : utilise la recherche.</p>' : ''}
+        ${f.doc && f.doc_ok != null && ![200, 403, 406].includes(f.doc_ok) ? '<p class="hint warn">Lien de fiche à vérifier (dernier contrôle en échec) : utilise la recherche.</p>' : ''}
         <p class="hint" style="margin-top:8px">Cours du ${esc(day(f.at))}${f.isin ? ' · ISIN ' + esc(f.isin) : ''} · historique 5 ans hebdomadaire · ${esc(f.cur)}</p></div>` : ''}</div>`;
   };
   $('#fd-list').innerHTML = ranked.map((f, i) => row(f, i + 1)).join('')

@@ -138,7 +138,10 @@ class GitHubModels:
             if r.status_code in (401, 403):
                 raise StopRun(f"accès refusé ({r.status_code}) : clé {self.key_env} invalide ou sans droits")
             if r.status_code == 429:
-                raise StopRun("limite gratuite du jour atteinte, reprise à la prochaine collecte")
+                # quota propre à chaque modèle : on passe au suivant, arrêt quand tous sont épuisés
+                self.quota_msgs = getattr(self, "quota_msgs", []) + [f"{model} : {r.text[:160]}"]
+                self.models.remove(model)
+                continue
             if r.status_code >= 400:
                 raise ValueError(f"HTTP {r.status_code} : {r.text[:200]}")
             try:
@@ -156,7 +159,9 @@ class GitHubModels:
             except (ValueError, KeyError):
                 raise ValueError(f"contenu illisible : {content[:200]!r} / {str(data)[:200]}")
             return parsed, {"in": usage.get("prompt_tokens", 0), "out": usage.get("completion_tokens", 0)}
-        raise StopRun("aucun modèle de la liste n'est disponible dans GitHub Models")
+        if getattr(self, "quota_msgs", None):
+            raise StopRun("quota gratuit atteint sur tous les modèles, reprise à la prochaine collecte")
+        raise StopRun("aucun modèle de la liste n'est disponible")
 
 
 class Gemini(GitHubModels):
@@ -245,6 +250,8 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
     pending = sum(1 for i in items if i["d"] >= cutoff and (i.get("ai") or {}).get("v") != PROMPT_VERSION)
     status = {"active": True, "model": provider.name, "done": done, "pending": pending,
               "tokens": usage, "errors": errors[:5]}
+    if getattr(provider, "quota_msgs", None):
+        status["quota"] = provider.quota_msgs[:3]
     if stopped:
         status["stopped"] = stopped
     return status
