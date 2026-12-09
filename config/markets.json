@@ -1,5 +1,5 @@
 {
-  "_note": "Symboles Yahoo Finance. Ajoute ou retire des lignes librement : zone = filtre d'activation, cat = catégorie affichée. Devises non livrables : cours au comptant (onshore) publiés par Yahoo ; les cotations NDF à terme ne sont pas disponibles gratuitement.",
+  "_note": "Symboles Yahoo Finance. Ajoute ou retire des lignes librement : zone = filtre d'activation, cat = catégorie affichée. Devises non livrables : cours au comptant (onshore) publiés par Yahoo ; les cotations NDF à terme ne sont pas disponibles gratuitement. mw / rg / ct (indices) : poids sur la carte = part approximative du marché national dans la capitalisation boursière mondiale (%, ordre de grandeur WFE / MSCI, à revoir une fois par an), région et pays. Un seul indice par pays sur la carte.",
   "categories": {
     "indices": "Indices actions",
     "banks": "Banques",
@@ -16,7 +16,10 @@
       "s": "^GSPC",
       "n": "S&P 500",
       "cat": "indices",
-      "zone": "US"
+      "zone": "US",
+      "mw": 48,
+      "rg": "Amériques",
+      "ct": "États-Unis"
     },
     {
       "s": "^IXIC",
@@ -40,49 +43,187 @@
       "s": "^GDAXI",
       "n": "DAX",
       "cat": "indices",
-      "zone": "EU"
+      "zone": "EU",
+      "mw": 2.2,
+      "rg": "Europe",
+      "ct": "Allemagne"
     },
     {
       "s": "^FCHI",
       "n": "CAC 40",
       "cat": "indices",
-      "zone": "FR"
+      "zone": "FR",
+      "mw": 2.6,
+      "rg": "Europe",
+      "ct": "France"
     },
     {
       "s": "^SSMI",
       "n": "SMI",
       "cat": "indices",
-      "zone": "CH"
+      "zone": "CH",
+      "mw": 1.7,
+      "rg": "Europe",
+      "ct": "Suisse"
     },
     {
       "s": "^FTSE",
       "n": "FTSE 100",
       "cat": "indices",
-      "zone": "UK"
+      "zone": "UK",
+      "mw": 3,
+      "rg": "Europe",
+      "ct": "Royaume-Uni"
     },
     {
       "s": "^N225",
       "n": "Nikkei 225",
       "cat": "indices",
-      "zone": "ASIA"
+      "zone": "ASIA",
+      "mw": 5.5,
+      "rg": "Asie-Pacifique",
+      "ct": "Japon"
     },
     {
       "s": "^HSI",
       "n": "Hang Seng",
       "cat": "indices",
-      "zone": "ASIA"
+      "zone": "ASIA",
+      "mw": 3.2,
+      "rg": "Asie-Pacifique",
+      "ct": "Hong Kong"
     },
     {
       "s": "^AXJO",
       "n": "ASX 200",
       "cat": "indices",
-      "zone": "ASIA"
+      "zone": "ASIA",
+      "mw": 1.6,
+      "rg": "Asie-Pacifique",
+      "ct": "Australie"
     },
     {
       "s": "URTH",
       "n": "MSCI World (ETF)",
       "cat": "indices",
       "zone": "GLOBAL"
+    },
+    {
+      "s": "^GSPTSE",
+      "n": "S&P/TSX (Canada)",
+      "cat": "indices",
+      "zone": "GLOBAL",
+      "mw": 2.8,
+      "rg": "Amériques",
+      "ct": "Canada"
+    },
+    {
+      "s": "^BVSP",
+      "n": "Bovespa (Brésil)",
+      "cat": "indices",
+      "zone": "GLOBAL",
+      "mw": 0.7,
+      "rg": "Amériques",
+      "ct": "Brésil"
+    },
+    {
+      "s": "^MXX",
+      "n": "IPC (Mexique)",
+      "cat": "indices",
+      "zone": "GLOBAL",
+      "mw": 0.4,
+      "rg": "Amériques",
+      "ct": "Mexique"
+    },
+    {
+      "s": "^AEX",
+      "n": "AEX (Pays-Bas)",
+      "cat": "indices",
+      "zone": "EU",
+      "mw": 1.1,
+      "rg": "Europe",
+      "ct": "Pays-Bas"
+    },
+    {
+      "s": "FTSEMIB.MI",
+      "n": "FTSE MIB (Italie)",
+      "cat": "indices",
+      "zone": "EU",
+      "mw": 0.8,
+      "rg": "Europe",
+      "ct": "Italie"
+    },
+    {
+      "s": "^IBEX",
+      "n": "IBEX 35 (Espagne)",
+      "cat": "indices",
+      "zone": "EU",
+      "mw": 0.7,
+      "rg": "Europe",
+      "ct": "Espagne"
+    },
+    {
+      "s": "^OMX",
+      "n": "OMXS30 (Suède)",
+      "cat": "indices",
+      "zone": "EU",
+      "mw": 0.8,
+      "rg": "Europe",
+      "ct": "Suède"
+    },
+    {
+      "s": "000001.SS",
+      "n": "Shanghai Composite (Chine)",
+      "cat": "indices",
+      "zone": "ASIA",
+      "mw": 7.5,
+      "rg": "Asie-Pacifique",
+      "ct": "Chine"
+    },
+    {
+      "s": "^NSEI",
+      "n": "Nifty 50 (Inde)",
+      "cat": "indices",
+      "zone": "ASIA",
+      "mw": 4.0,
+      "rg": "Asie-Pacifique",
+      "ct": "Inde"
+    },
+    {
+      "s": "^KS11",
+      "n": "KOSPI (Corée)",
+      "cat": "indices",
+      "zone": "ASIA",
+      "mw": 1.6,
+      "rg": "Asie-Pacifique",
+      "ct": "Corée"
+    },
+    {
+      "s": "^TWII",
+      "n": "TAIEX (Taïwan)",
+      "cat": "indices",
+      "zone": "ASIA",
+      "mw": 2.2,
+      "rg": "Asie-Pacifique",
+      "ct": "Taïwan"
+    },
+    {
+      "s": "^STI",
+      "n": "STI (Singapour)",
+      "cat": "indices",
+      "zone": "ASIA",
+      "mw": 0.5,
+      "rg": "Asie-Pacifique",
+      "ct": "Singapour"
+    },
+    {
+      "s": "^TASI.SR",
+      "n": "Tadawul (Arabie saoudite)",
+      "cat": "indices",
+      "zone": "GLOBAL",
+      "mw": 2.3,
+      "rg": "Moyen-Orient",
+      "ct": "Arabie saoudite"
     },
     {
       "s": "^BKX",

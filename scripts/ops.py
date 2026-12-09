@@ -276,3 +276,31 @@ def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, di
             state["digest"] = today
     state["sent"] = sorted(sent)[-800:]
     return state, {"active": True, "alerts": n_alert, "digest": digest, "last_digest": state.get("digest"), "welcome": state.get("welcome")}
+
+
+# ---------- carte crypto (CoinGecko, API publique gratuite) ----------
+STABLE = {"usdt", "usdc", "dai", "usde", "usds", "fdusd", "pyusd", "tusd", "usdd", "rlusd", "usd1", "frax", "gusd",
+          "usdp", "eurc", "susde", "usdtb", "usd0", "bfusd", "usdg", "lusd", "crvusd", "gho", "usdx", "eurs", "usdf", "usdai"}
+DUP_SYM = {"wbtc", "weth", "steth", "wsteth", "weeth", "cbbtc", "reth", "wbeth", "lbtc", "solvbtc", "jitosol", "msol",
+           "bnsol", "cbeth", "ezeth", "rseth", "meth", "tbtc", "clbtc", "bbtc", "btcb", "lseth", "oseth", "wbnb", "jupsol"}
+
+
+def crypto() -> tuple[dict, dict]:
+    r = _get("https://api.coingecko.com/api/v3/coins/markets", params={
+        "vs_currency": "usd", "order": "market_cap_desc", "per_page": 120, "page": 1,
+        "price_change_percentage": "24h,7d,30d,1y"})
+    rows = []
+    for c in r.json():
+        sym, name, px = (c.get("symbol") or "").lower(), c.get("name") or "", c.get("current_price") or 0
+        p = lambda k: None if c.get(k) is None else round(float(c[k]), 2)
+        m30, y1 = p("price_change_percentage_30d_in_currency"), p("price_change_percentage_1y_in_currency")
+        stable = sym in STABLE or (0.97 <= px <= 1.03 and abs(m30 or 0) < 1.5 and abs(y1 or 0) < 4)
+        dup = sym in DUP_SYM or any(w in name.lower() for w in ("wrapped", "staked", "bridged", "restaked"))
+        if not c.get("market_cap"):
+            continue
+        rows.append({"id": c["id"], "s": sym.upper(), "n": name, "p": px, "mc": c["market_cap"],
+                     "d1": p("price_change_percentage_24h_in_currency"), "w1": p("price_change_percentage_7d_in_currency"),
+                     "m1": m30, "y1": y1, "st": stable, "dup": dup})
+    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "items": rows,
+            "source": "CoinGecko (API publique, usage personnel)"}
+    return data, {"ok": bool(rows), "n": len(rows), "stable": sum(r["st"] for r in rows), "dup": sum(r["dup"] for r in rows)}

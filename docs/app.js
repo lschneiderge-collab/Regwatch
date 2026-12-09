@@ -6,13 +6,13 @@ const KEY = 'regwatch.v1';
 const PAGE = 40;
 
 /* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
-const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false, reg: {}, regNews: {}, calF: 'major'};
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false, reg: {}, regNews: {}, calF: 'major', mkView: 'list', showStable: false};
 let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []};
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,9 +25,10 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s, f, c, r] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates')]);
+  const [n, m, s, f, c, r, cr] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto')]);
   if (c.status === 'fulfilled') cal = c.value;
   if (r.status === 'fulfilled') rates = r.value;
+  if (cr.status === 'fulfilled') crypto = cr.value;
   if (f.status === 'fulfilled') funds = f.value;
   if (n.status === 'fulfilled') news = n.value;
   if (m.status === 'fulfilled') markets = m.value;
@@ -258,6 +259,80 @@ function ratesHTML() {
     <p class="hint">Sources : BCE, Fed de New York, Banque d'Angleterre, BNS. Données officielles publiées avec un jour de décalage.</p>`;
 }
 
+/* ---------- Cartes thermiques (mosaïque) ---------- */
+// Algorithme « squarified » : tuiles aussi carrées que possible, aire proportionnelle au poids.
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((a, i) => a + i.w, 0), out = [];
+  if (!items.length || total <= 0) return out;
+  const scale = w * h / total;
+  let rest = items.map(i => ({...i, a: i.w * scale})), box = {x, y, w, h};
+  const worst = (row, len) => {
+    const sum = row.reduce((a, r) => a + r.a, 0), mx = Math.max(...row.map(r => r.a)), mn = Math.min(...row.map(r => r.a));
+    return Math.max(len * len * mx / (sum * sum), sum * sum / (len * len * mn));
+  };
+  while (rest.length) {
+    const len = Math.min(box.w, box.h);
+    let row = [rest[0]], k = 1;
+    while (k < rest.length && worst([...row, rest[k]], len) <= worst(row, len)) row.push(rest[k++]);
+    rest = rest.slice(k);
+    const sum = row.reduce((a, r) => a + r.a, 0);
+    if (box.w >= box.h) {
+      const cw = sum / box.h; let cy = box.y;
+      for (const r of row) { const ch = r.a / cw; out.push({...r, x: box.x, y: cy, w: cw, h: ch}); cy += ch; }
+      box = {x: box.x + cw, y: box.y, w: box.w - cw, h: box.h};
+    } else {
+      const rh = sum / box.w; let cx = box.x;
+      for (const r of row) { const rw = r.a / rh; out.push({...r, x: cx, y: box.y, w: rw, h: rh}); cx += rw; }
+      box = {x: box.x, y: box.y + rh, w: box.w, h: box.h - rh};
+    }
+  }
+  return out;
+}
+const SPAN = {indices: {d1: 2, w1: 4, m1: 8, ytd: 25, y1: 25}, crypto: {d1: 6, w1: 15, m1: 30, ytd: 60, y1: 80}};
+const heat = (v, kind, p) => {
+  if (v == null) return 'var(--chip)';
+  const t = Math.min(Math.abs(v) / SPAN[kind][p], 1), pct = Math.round(25 + 75 * t);
+  return `color-mix(in srgb, ${v >= 0 ? '#14a35c' : '#e0342a'} ${pct}%, #2c3238)`;
+};
+const fmtCap = v => v >= 1e12 ? (v / 1e12).toLocaleString('fr-CH', {maximumFractionDigits: 2}) + ' bn' : v >= 1e9 ? Math.round(v / 1e9) + ' Md' : Math.round(v / 1e6) + ' M';
+function mapData(kind, p) {
+  if (kind === 'crypto') {
+    const list = (crypto.items || []).filter(c => !c.dup && (st.showStable || !c.st)).slice(0, 50);
+    return [{g: '', items: list.map(c => ({k: c.id, w: c.mc, l: c.s, v: c[p === 'ytd' ? 'none' : p], sub: c.n,
+      info: [['Cours', '$ ' + fmtNum(c.p)], ['Capitalisation', '$ ' + fmtCap(c.mc)], ['24 h', fmtPct(c.d1)], ['7 j', fmtPct(c.w1)], ['30 j', fmtPct(c.m1)], ['1 an', fmtPct(c.y1)]]}))}];
+  }
+  const groups = {};
+  for (const i of markets.items) if (i.cat === 'indices' && i.mw) (groups[i.rg] ||= []).push(i);
+  return Object.entries(groups).map(([g, l]) => ({g, items: l.sort((a, b) => b.mw - a.mw).map(i => ({k: i.s, w: i.mw, l: i.ct, v: i[p], sub: i.n,
+    info: [['Indice', i.n], ['Niveau', fmtNum(i.p)], ['Poids carte', '≈ ' + i.mw.toLocaleString('fr-CH') + ' %'], ['1J', fmtPct(i.d1)], ['1S', fmtPct(i.w1)], ['1M', fmtPct(i.m1)], ['YTD', fmtPct(i.ytd)], ['1A', fmtPct(i.y1)], ['Cours du', day(i.at)]]}))
+  })).sort((a, b) => b.items.reduce((s, i) => s + i.w, 0) - a.items.reduce((s, i) => s + i.w, 0));
+}
+function mapHTML(kind) {
+  const p = st.period, W = Math.min(innerWidth - 32, 760), H = Math.round(W * (kind === 'crypto' ? 1.15 : 1.0));
+  const groups = mapData(kind, p).map(g => ({...g, w: g.items.reduce((s, i) => s + i.w, 0)})).filter(g => g.w > 0);
+  if (!groups.length) return '<p class="empty">Données de la carte disponibles après la prochaine collecte.</p>';
+  let tiles = '';
+  for (const G of squarify(groups, 0, 0, W, H)) {
+    const pad = groups.length > 1 ? 14 : 0;
+    if (pad) tiles += `<div class="tm-g" style="left:${G.x}px;top:${G.y}px;width:${G.w}px;height:${G.h}px"><span>${esc(G.g)}</span></div>`;
+    for (const t of squarify(G.items, G.x + 1, G.y + 1 + pad, G.w - 2, G.h - 2 - pad)) {
+      const big = Math.min(t.w, t.h), fs = Math.max(9, Math.min(28, big / 4.2));
+      const sel = ui.tile === t.k;
+      tiles += `<button class="tm${sel ? ' sel' : ''}" data-tile="${esc(t.k)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${heat(t.v, kind, p)};font-size:${fs}px" aria-label="${esc(t.sub)} ${esc(fmtPct(t.v))}">
+        ${big > 26 ? `<b>${esc(t.l)}</b>` : ''}${big > 40 ? `<small>${t.v == null ? 'n.d.' : esc(fmtPct(t.v))}</small>` : ''}</button>`;
+    }
+  }
+  const sel = groups.flatMap(g => g.items).find(t => t.k === ui.tile);
+  const per = {d1: '1 jour', w1: '1 semaine', m1: '1 mois', ytd: 'depuis le 1er janvier', y1: '1 an'}[p];
+  return `<div class="tm-box" style="width:${W}px;height:${H}px">${tiles}</div>
+    <div class="tm-leg"><span style="background:${heat(-SPAN[kind][p], kind, p)}"></span><small>−${SPAN[kind][p]} %</small><span style="background:${heat(0.0001, kind, p)}"></span><small>0</small><span style="background:${heat(SPAN[kind][p], kind, p)}"></span><small>+${SPAN[kind][p]} %</small><small class="tm-p">Variation sur ${per}</small></div>
+    ${sel ? `<div class="tm-info"><b>${esc(sel.sub)}</b><div class="kv">${sel.info.map(([l, v]) => `<div>${esc(l)}<b>${esc(v)}</b></div>`).join('')}</div></div>` : '<p class="hint">Touche une tuile pour le détail.</p>'}
+    ${kind === 'crypto' ? `<label class="tg tm-opt"><span>Afficher les stablecoins<small>Masqués par défaut (toujours proches de 0 %). Jetons « wrapped » et « staked » toujours exclus : ils doublonnent BTC, ETH, SOL…</small></span><span class="sw"><input type="checkbox" id="show-stable" ${st.showStable ? 'checked' : ''}><i></i></span></label>
+      ${p === 'ytd' ? '<p class="hint warn">YTD non fourni par CoinGecko pour les cryptos : choisis 1J, 1S, 1M ou 1A.</p>' : ''}
+      <p class="hint">50 premières cryptos par capitalisation · taille = capitalisation · ${esc(crypto.source || 'CoinGecko')} · actualisé ${esc(rel(crypto.updated))}</p>`
+    : '<p class="hint">Un indice par pays · taille = part approximative du pays dans la capitalisation boursière mondiale (ordre de grandeur, revu une fois par an) · cours Yahoo, différé.</p>'}`;
+}
+
 /* ---------- Marchés ---------- */
 const sparkPath = (h, w, hgt, pad = 2) => {
   const min = Math.min(...h), max = Math.max(...h), r = max - min || 1;
@@ -273,6 +348,10 @@ function renderMarkets() {
   const inZone = markets.items.filter(i => zoneOn(i.zone) && (ui.mZone === 'all' || i.zone === ui.mZone));
   chips('#mk-cats', [['all', 'Tout'], ...Object.entries(markets.categories).filter(([c]) => inZone.some(i => i.cat === c))], ui.mCat, 'mcat');
   document.querySelectorAll('#mk-period button').forEach(b => b.classList.toggle('on', b.dataset.v === st.period));
+  const isMap = ['indices', 'crypto'].includes(ui.mCat);
+  $('#mk-view').hidden = !isMap;
+  document.querySelectorAll('#mk-view button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mkView));
+  if (isMap && st.mkView === 'map') { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = mapHTML(ui.mCat); return; }
   const p = st.period, list = marketsFiltered();
   if (!list.length) { $('#mk-movers').innerHTML = ''; $('#mk-list').innerHTML = '<p class="empty">Aucun cours disponible.</p>'; return; }
   const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
@@ -561,7 +640,9 @@ document.addEventListener('click', e => {
   if (d.nzone) { ui.nZone = d.nzone; ui.nCat = 'all'; ui.limit = PAGE; render(); return; }
   if (d.ncat) { ui.nCat = d.ncat; ui.limit = PAGE; render(); return; }
   if (d.mzone) { ui.mZone = d.mzone; ui.mCat = 'all'; render(); return; }
-  if (d.mcat) { ui.mCat = d.mcat; render(); return; }
+  if (d.mcat) { ui.mCat = d.mcat; ui.tile = null; render(); return; }
+  if (d.tile) { ui.tile = ui.tile === d.tile ? null : d.tile; render(); return; }
+  if (t.closest('#mk-view')) { st.mkView = d.v; persist(); render(); return; }
   if (d.fcat) { ui.fCat = d.fcat; render(); return; }
   if (d.fsort) { st.fSort = d.fsort; persist(); render(); return; }
   if (d.fopen) { ui.fOpen = ui.fOpen === d.fopen ? null : d.fopen; render(); return; }
@@ -580,6 +661,7 @@ document.addEventListener('change', e => {
     const z = new Set(st.zones); e.target.checked ? z.add(d.zone) : z.delete(d.zone); st.zones = [...z];
     ui.nZone = ui.mZone = 'all';
   }
+  if (e.target.id === 'show-stable') { st.showStable = e.target.checked; persist(); render(); return; }
   if (d.regst) { st.reg[d.regst] = {...(st.reg[d.regst] || {}), s: e.target.value}; persist(); render(); return; }
   if (e.target.id === 'auto-seen0') { st.autoSeen0 = e.target.checked; persist(); load(); return; }
   if (d.cat) {

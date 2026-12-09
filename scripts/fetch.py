@@ -348,6 +348,12 @@ def main() -> int:
     except Exception as exc:
         rt, rates_status = {}, {"ok": False, "err": str(exc)[:160]}
     try:
+        cr, crypto_status = ops.crypto()
+        if cr["items"]:
+            save(OUT / "crypto.json", cr)
+    except Exception as exc:
+        crypto_status = {"ok": False, "err": str(exc)[:160]}
+    try:
         state = load(OUT / "notify_state.json", {})
         state, notify_status = ops.notify(load(OUT / "news.json", {}).get("items", []), cal, rt, state)
         save(OUT / "notify_state.json", state)
@@ -355,7 +361,7 @@ def main() -> int:
         notify_status = {"active": False, "reason": f"erreur : {str(exc)[:140]}"}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
                                "feeds": feeds, "markets": markets, "funds": funds,
-                               "ai": ai_status, "calendar": cal_status, "rates": rates_status,
+                               "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status,
                                "notify": notify_status})
     print(f"Calendrier: {cal_status} · Taux: {rates_status} · Alertes: {notify_status}")
     ok = sum(f["ok"] for f in feeds)
