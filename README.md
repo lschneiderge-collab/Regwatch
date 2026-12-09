@@ -39,15 +39,18 @@ Jalons et liens modifiables dans `config/sources.json` → `dossiers`.
 
 ## Analyse IA (gratuite)
 
-`scripts/ai.py` envoie les nouvelles publications à **GitHub Models**, par lots de 15. Pour chacune, il produit :
+`scripts/ai.py` envoie les nouvelles publications à l'**API Google Gemini (offre gratuite)**, par lots de 15. Pour chacune, il produit :
 - un résumé en français ;
 - 1 à 3 catégories ;
 - une **priorité de 0 à 3** pour les activités suivies : change (FX), dérivés, repo. Ces activités sont décrites dans `config/ai.json`, champ `focus`.
 
 Le filtre **Priorité** de la Veille affiche les publications notées 2 ou 3.
 
-- **Coût : aucun.** GitHub Models est inclus dans le compte GitHub et appelé avec le jeton automatique de GitHub Actions (permission `models: read`). Il n'y a aucune clé à créer.
-- **Limite** : GitHub plafonne le nombre de requêtes gratuites par jour. Au-delà, les publications restantes attendent la collecte suivante (Réglages → Analyse IA l'indique).
+- **Coût : aucun.** L'offre gratuite de Gemini ne demande pas de carte bancaire et ne facture jamais : au-delà du quota, les requêtes sont refusées.
+- **Mise en place (une fois, depuis l'iPhone)** : créer une clé sur aistudio.google.com (« Get API key »), puis l'ajouter dans GitHub → dépôt → Settings → Secrets and variables → Actions → New repository secret, nom `GEMINI_API_KEY`. Sans cette clé, l'application fonctionne sans résumés IA (classement par mots-clés).
+- **Confidentialité** : sur l'offre gratuite, Google peut utiliser les textes envoyés pour améliorer ses produits. Seuls des titres et extraits d'actualités publiques sont envoyés.
+- **Limite** : Google plafonne le nombre de requêtes gratuites par minute et par jour. Au-delà, les publications restantes attendent la collecte suivante (Réglages → Analyse IA l'indique).
+- GitHub Models, utilisé au départ, a été fermé par GitHub le 30 juillet 2026.
 - **Option payante** : `"provider": "anthropic"` dans `config/ai.json`, avec le secret `ANTHROPIC_API_KEY`.
 
 ## Limites connues

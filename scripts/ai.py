@@ -78,18 +78,27 @@ def _parse(text: str) -> list[dict]:
     return json.loads(text)["items"]
 
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
+
 class GitHubModels:
+    """Client « chat/completions » compatible OpenAI (Gemini gratuit ; GitHub Models fermé le 30.07.2026)."""
+    url = GITHUB_MODELS_URL
+    key_env, models_key, default_models = "GITHUB_TOKEN", "github_models", ["openai/gpt-4.1-mini"]
+    missing = "jeton GITHUB_TOKEN absent (lancer depuis GitHub Actions)"
+
     def __init__(self, cfg: dict):
-        self.token = os.environ.get("GITHUB_TOKEN")
-        self.models = cfg.get("github_models", ["openai/gpt-4.1-mini"])
+        self.token = os.environ.get(self.key_env)
+        self.models = list(cfg.get(self.models_key, self.default_models))
         self.name = self.models[0]
+        self.endpoint = self.url
 
     def available(self) -> str | None:
-        return None if self.token else "jeton GITHUB_TOKEN absent (lancer depuis GitHub Actions)"
+        return None if self.token else self.missing
 
     def _post(self, body: dict) -> requests.Response:
         """POST qui suit les redirections en restant un POST (requests les transforme en GET)."""
-        url = getattr(self, "endpoint", GITHUB_MODELS_URL)
+        url = self.endpoint
         if url == GITHUB_MODELS_FALLBACK:
             body = {**body, "model": body["model"].split("/")[-1]}
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
@@ -122,7 +131,7 @@ class GitHubModels:
                 self.models.remove(model)  # modèle retiré du catalogue : on passe au suivant
                 continue
             if r.status_code in (401, 403):
-                raise StopRun(f"accès refusé ({r.status_code}) : permission « models: read » manquante ?")
+                raise StopRun(f"accès refusé ({r.status_code}) : clé {self.key_env} invalide ou sans droits")
             if r.status_code == 429:
                 raise StopRun("limite gratuite du jour atteinte, reprise à la prochaine collecte")
             if r.status_code >= 400:
@@ -130,7 +139,7 @@ class GitHubModels:
             try:
                 data = r.json()
             except ValueError:
-                if getattr(self, "endpoint", GITHUB_MODELS_URL) != GITHUB_MODELS_FALLBACK:
+                if self.endpoint == GITHUB_MODELS_URL:
                     self.endpoint = GITHUB_MODELS_FALLBACK  # réponse anormale : on bascule d'accès
                     return self.ask(system, user, schema)
                 raise ValueError(f"réponse non JSON (HTTP {r.status_code}, {r.headers.get('content-type')}, url {r.url}, redirigé {getattr(self, 'redirected', None)}) : {r.text[:200]!r}")
@@ -143,6 +152,13 @@ class GitHubModels:
                 raise ValueError(f"contenu illisible : {content[:200]!r} / {str(data)[:200]}")
             return parsed, {"in": usage.get("prompt_tokens", 0), "out": usage.get("completion_tokens", 0)}
         raise StopRun("aucun modèle de la liste n'est disponible dans GitHub Models")
+
+
+class Gemini(GitHubModels):
+    url = GEMINI_URL
+    key_env, models_key = "GEMINI_API_KEY", "gemini_models"
+    default_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+    missing = "clé GEMINI_API_KEY absente : à créer gratuitement sur aistudio.google.com puis à ajouter dans les Secrets GitHub"
 
 
 class AnthropicAPI:
@@ -175,7 +191,7 @@ class AnthropicAPI:
 
 def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
     """Ajoute item["ai"] aux publications non analysées. Modifie items sur place."""
-    provider = AnthropicAPI(cfg) if cfg.get("provider") == "anthropic" else GitHubModels(cfg)
+    provider = {"anthropic": AnthropicAPI, "github-models": GitHubModels}.get(cfg.get("provider"), Gemini)(cfg)
     missing = provider.available()
     if missing:
         return {"active": False, "reason": missing}
