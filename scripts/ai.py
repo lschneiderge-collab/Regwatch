@@ -23,6 +23,8 @@ import requests
 
 PROMPT_VERSION = 1
 GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
+# Ancien point d'accès (Azure), accepte aussi le jeton GitHub ; noms de modèles sans préfixe « openai/ »
+GITHUB_MODELS_FALLBACK = "https://models.inference.ai.azure.com/chat/completions"
 
 SYSTEM = """Tu es analyste en réglementation bancaire et financière pour un professionnel des marchés.
 Tu reçois une liste JSON de publications (id, titre, extrait, source, zone) issues de régulateurs ou de la presse.
@@ -87,7 +89,9 @@ class GitHubModels:
 
     def _post(self, body: dict) -> requests.Response:
         """POST qui suit les redirections en restant un POST (requests les transforme en GET)."""
-        url = GITHUB_MODELS_URL
+        url = getattr(self, "endpoint", GITHUB_MODELS_URL)
+        if url == GITHUB_MODELS_FALLBACK:
+            body = {**body, "model": body["model"].split("/")[-1]}
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
                    "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}
         for _ in range(4):
@@ -126,8 +130,11 @@ class GitHubModels:
             try:
                 data = r.json()
             except ValueError:
+                if getattr(self, "endpoint", GITHUB_MODELS_URL) != GITHUB_MODELS_FALLBACK:
+                    self.endpoint = GITHUB_MODELS_FALLBACK  # réponse anormale : on bascule d'accès
+                    return self.ask(system, user, schema)
                 raise ValueError(f"réponse non JSON (HTTP {r.status_code}, {r.headers.get('content-type')}, url {r.url}, redirigé {getattr(self, 'redirected', None)}) : {r.text[:200]!r}")
-            self.name = model
+            self.name = model + (" (accès Azure)" if getattr(self, "endpoint", "") == GITHUB_MODELS_FALLBACK else "")
             usage = data.get("usage") or {}
             content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
             try:

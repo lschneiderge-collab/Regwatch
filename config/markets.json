@@ -281,12 +281,6 @@
       "zone": "EU"
     },
     {
-      "s": "CNHUSD=X",
-      "n": "CNH/USD (offshore, inversé)",
-      "cat": "fx",
-      "zone": "ASIA"
-    },
-    {
       "s": "HKD=X",
       "n": "USD/HKD",
       "cat": "fx",
