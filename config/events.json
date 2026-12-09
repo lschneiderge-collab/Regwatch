@@ -1,5 +1,5 @@
 {
- "_note": "Dates officielles relevées le 9.12.2026 sur les sites de la Fed, de la BCE, de la BNS, de la Banque d'Angleterre, de la Banque du Japon et du BLS. Heures de Zurich (indicatives, décalage possible lors des changements d'heure US / Europe). À compléter chaque année (calendriers publiés en général en été ou à l'automne pour l'année suivante).",
+ "_note": "Dates officielles relevées le 9.12.2026 : Fed, BCE, BNS, Banque d'Angleterre, Banque du Japon, BLS (emploi et inflation US), Eurostat (calendrier des euro-indicateurs : IPCH flash et PIB flash ; dates de mars, juin, septembre et décembre pour l'IPCH reprises d'une source secondaire, cohérentes avec les mois vérifiés), OFS (agenda de l'IPC) et SECO (PIB, dates provisoires). Heures de Zurich, indicatives. À compléter chaque année.",
  "events": [
   {
    "d": "2026-12-09",
@@ -27,18 +27,18 @@
   {
    "d": "2026-12-17",
    "k": "cb",
-   "ccy": "EUR",
-   "who": "BCE",
-   "h": "14:15",
-   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
-  },
-  {
-   "d": "2026-12-17",
-   "k": "cb",
    "ccy": "GBP",
    "who": "BoE",
    "h": "13:00",
    "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2026-12-17",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
   },
   {
    "d": "2026-12-18",
@@ -47,6 +47,20 @@
    "who": "BoJ",
    "h": "≈ 04:00-05:00",
    "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-01-05",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
+   "d": "2027-01-06",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
   },
   {
    "d": "2027-01-08",
@@ -79,12 +93,18 @@
    "t": "Décision de la Fed (FOMC) et conférence de presse"
   },
   {
-   "d": "2027-02-04",
-   "k": "cb",
+   "d": "2027-01-29",
+   "k": "eco",
    "ccy": "EUR",
-   "who": "BCE",
-   "h": "14:15",
-   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+   "h": "11:00",
+   "t": "PIB zone euro (estimation rapide préliminaire)"
+  },
+  {
+   "d": "2027-02-02",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
   },
   {
    "d": "2027-02-04",
@@ -93,6 +113,14 @@
    "who": "BoE",
    "h": "13:00",
    "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-02-04",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
   },
   {
    "d": "2027-02-05",
@@ -107,6 +135,41 @@
    "ccy": "USD",
    "h": "14:30",
    "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-02-12",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
+   "d": "2027-02-16",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse, estimation flash (SECO)"
+  },
+  {
+   "d": "2027-03-01",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse trimestriel (SECO)"
+  },
+  {
+   "d": "2027-03-02",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-03-04",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
   },
   {
    "d": "2027-03-05",
@@ -133,14 +196,6 @@
   {
    "d": "2027-03-18",
    "k": "cb",
-   "ccy": "EUR",
-   "who": "BCE",
-   "h": "14:15",
-   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
-  },
-  {
-   "d": "2027-03-18",
-   "k": "cb",
    "ccy": "CHF",
    "who": "BNS",
    "h": "09:30",
@@ -157,10 +212,32 @@
   {
    "d": "2027-03-18",
    "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-03-18",
+   "k": "cb",
    "ccy": "JPY",
    "who": "BoJ",
    "h": "≈ 04:00-05:00",
    "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-04-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-04-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
   },
   {
    "d": "2027-04-02",
@@ -195,18 +272,39 @@
   {
    "d": "2027-04-29",
    "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-04-29",
+   "k": "cb",
    "ccy": "EUR",
    "who": "BCE",
    "h": "14:15",
    "t": "Décision de politique monétaire de la BCE, conférence 14:45"
   },
   {
-   "d": "2027-04-29",
-   "k": "cb",
-   "ccy": "GBP",
-   "who": "BoE",
-   "h": "13:00",
-   "t": "Décision de la Banque d'Angleterre (MPC)"
+   "d": "2027-04-30",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "PIB zone euro (estimation rapide préliminaire)"
+  },
+  {
+   "d": "2027-05-03",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-05-04",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
   },
   {
    "d": "2027-05-07",
@@ -221,6 +319,34 @@
    "ccy": "USD",
    "h": "14:30",
    "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-05-18",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse, estimation flash (SECO)"
+  },
+  {
+   "d": "2027-06-01",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse trimestriel (SECO)"
+  },
+  {
+   "d": "2027-06-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-06-03",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
   },
   {
    "d": "2027-06-04",
@@ -277,6 +403,20 @@
    "t": "Examen de la situation économique et monétaire de la BNS"
   },
   {
+   "d": "2027-07-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-07-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
    "d": "2027-07-02",
    "k": "eco",
    "ccy": "USD",
@@ -323,6 +463,27 @@
    "t": "Décision de la Banque d'Angleterre (MPC)"
   },
   {
+   "d": "2027-07-30",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "PIB zone euro (estimation rapide préliminaire)"
+  },
+  {
+   "d": "2027-08-03",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
+   "d": "2027-08-03",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
    "d": "2027-08-06",
    "k": "eco",
    "ccy": "USD",
@@ -335,6 +496,34 @@
    "ccy": "USD",
    "h": "14:30",
    "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-08-17",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse, estimation flash (SECO)"
+  },
+  {
+   "d": "2027-09-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-09-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
+   "d": "2027-09-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse trimestriel (SECO)"
   },
   {
    "d": "2027-09-03",
@@ -391,6 +580,20 @@
    "t": "Examen de la situation économique et monétaire de la BNS"
   },
   {
+   "d": "2027-10-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-10-04",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
    "d": "2027-10-08",
    "k": "eco",
    "ccy": "USD",
@@ -422,11 +625,32 @@
   },
   {
    "d": "2027-10-29",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "PIB zone euro (estimation rapide préliminaire)"
+  },
+  {
+   "d": "2027-10-29",
    "k": "cb",
    "ccy": "JPY",
    "who": "BoJ",
    "h": "≈ 04:00-05:00",
    "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-11-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
+  },
+  {
+   "d": "2027-11-04",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
   },
   {
    "d": "2027-11-04",
@@ -451,12 +675,40 @@
    "t": "Inflation US (CPI)"
   },
   {
+   "d": "2027-11-16",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse, estimation flash (SECO)"
+  },
+  {
    "d": "2027-11-17",
    "k": "cb",
    "ccy": "USD",
    "who": "Fed",
    "h": "20:00",
    "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-11-30",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "09:00",
+   "t": "PIB suisse trimestriel (SECO)"
+  },
+  {
+   "d": "2027-12-01",
+   "k": "eco",
+   "ccy": "EUR",
+   "h": "11:00",
+   "t": "Inflation zone euro (IPCH, estimation rapide)"
+  },
+  {
+   "d": "2027-12-02",
+   "k": "eco",
+   "ccy": "CHF",
+   "h": "08:30",
+   "t": "Inflation suisse (IPC, OFS)"
   },
   {
    "d": "2027-12-03",
@@ -475,14 +727,6 @@
   {
    "d": "2027-12-16",
    "k": "cb",
-   "ccy": "EUR",
-   "who": "BCE",
-   "h": "14:15",
-   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
-  },
-  {
-   "d": "2027-12-16",
-   "k": "cb",
    "ccy": "CHF",
    "who": "BNS",
    "h": "09:30",
@@ -495,6 +739,14 @@
    "who": "BoE",
    "h": "13:00",
    "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-12-16",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
   },
   {
    "d": "2027-12-17",

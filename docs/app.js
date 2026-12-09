@@ -238,7 +238,7 @@ function renderAgenda() {
       return `<div class="cal${closed.some(e => e.major) ? ' hot' : ''}"><div class="cal-d"><b>${esc(dt.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))}</b><small>${n <= 0 ? "aujourd'hui" : n === 1 ? 'demain' : 'J+' + n}</small></div>
         <div class="cal-b">${closed.length ? `<div class="ccys">${closed.map(e => `<span class="ccy${e.major ? ' maj' : ''}${e.ndf ? ' ndf' : ''}" title="${esc((cal.places || {})[e.ccy] || '')} : ${esc(e.t)}">${esc(e.ccy)}</span>`).join('')}</div><small class="cal-n">Fermé : ${esc(names)}</small>` : ''}
         ${ndf.length ? `<small class="cal-w">Fixings NDF décalés possibles : ${esc(ndf.join(', '))}</small>` : ''}
-        ${other.map(e => `<p class="cal-e">${EVL[e.k] || '•'} ${e.who ? `<b>${esc(e.who)}</b> ` : ''}${e.h ? `<span class="cal-h">${esc(e.h)}</span> ` : ''}${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`).join('')}</div></div>`;
+        ${other.map(e => `<p class="cal-e">${EVL[e.k] || '•'} ${e.who ? `<b>${esc(e.who)}</b> ` : e.k === 'eco' && e.ccy ? `<b>${esc(e.ccy)}</b> ` : ''}${e.h ? `<span class="cal-h">${esc(e.h)}</span> ` : ''}${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`).join('')}</div></div>`;
     }).join('');
   const rows = regRows(), lab = Object.fromEntries(REG_ST), cnt = s => rows.filter(r => r.s === s).length;
   $('#reg-sum').textContent = `${rows.length} lignes · ${cnt('todo')} à analyser · ${cnt('wip')} en cours · ${cnt('ok')} conformes`;
