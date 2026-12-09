@@ -228,7 +228,7 @@
       "cur": "USD",
       "ter": null,
       "type": "ETF",
-      "doc": "https://www.invesco.com/us/financial-products/etfs/product-detail?audienceType=Investor&ticker=RSP"
+      "doc": "https://www.invesco.com/us/en/financial-products/etfs/invesco-sp-500-equal-weight-etf.html"
     },
     {
       "s": "IWM",
@@ -298,7 +298,7 @@
       "cur": "USD",
       "ter": null,
       "type": "Fonds",
-      "doc": "https://www.dodgeandcox.com/individual-investor/us/en/funds/us-equity/dodge-cox-stock-fund.html"
+      "doc": "https://www.dodgeandcox.com/individual-investor/us/en/our-funds/stock-fund-dodgx.html"
     },
     {
       "s": "FBGRX",

@@ -227,6 +227,8 @@ def check_link(url: str) -> int | None:
         r = requests.get(url, timeout=20, allow_redirects=True, headers={
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1",
             "Accept-Language": "fr-CH,fr;q=0.9,en;q=0.8"})
+        if r.status_code == 200 and "isin=" in url and url.split("isin=")[-1] not in r.text:
+            return 0  # page servie mais fonds introuvable : ISIN à corriger
         return r.status_code
     except requests.RequestException:
         return None
@@ -289,14 +291,14 @@ def update_funds() -> dict:
             ter_at = None
 
         old = previous.get(f["s"], {})
-        if f.get("doc") and old.get("doc") == f["doc"] and old.get("doc_at", "") >= (NOW - timedelta(days=7)).date().isoformat():
+        if f.get("doc") and old.get("doc") == f["doc"] and old.get("doc_v") == 2 and old.get("doc_at", "") >= (NOW - timedelta(days=7)).date().isoformat():
             doc_ok, doc_at = old.get("doc_ok"), old["doc_at"]
         else:
             doc_ok, doc_at = (check_link(f["doc"]) if f.get("doc") else None), NOW.date().isoformat()
 
         rows.append({
             **f,
-            "doc_ok": doc_ok, "doc_at": doc_at,
+            "doc_ok": doc_ok, "doc_at": doc_at, "doc_v": 2,
             "ter": ter, "ter_src": ter_src, "ter_at": ter_at,
             "p": round(last, 4), "at": end.strftime("%Y-%m-%d"),
             "m1": round(back(months=1) * 100, 2) if back(months=1) is not None else None,
