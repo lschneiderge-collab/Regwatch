@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import io
 import os
 from datetime import date, datetime, timedelta, timezone
@@ -330,9 +331,28 @@ SECT_FR = {
 }
 
 
+SECT_KW = [  # regroupement en grands secteurs quand la classification source est trop fine (ICB, Yahoo)
+    ("Santé", ("pharma", "biotech", "health", "medical")), ("Finance", ("investment", "brokerage", "asset manag", "closed end")), ("Banques", ("bank",)), ("Assurance", ("insur", "reinsur")),
+    ("Énergie", ("oil", "gas producer", "energy", "renewable", "coal")), ("Immobilier", ("real estate", "reit", "propert")),
+    ("Services publics", ("utilit", "electricity", "water", "gas, water")),
+    ("Technologie", ("software", "technolog", "semiconductor", "computer", "electronic equipment")),
+    ("Communication", ("telecom", "media", "communication", "publishing", "broadcast")),
+    ("Matériaux", ("mining", "metal", "chemical", "material", "paper", "steel", "precious")),
+    ("Consommation de base", ("food", "beverage", "tobacco", "personal", "household", "staples", "defensive", "drug retail", "grocer")),
+    ("Consommation cyclique", ("travel", "leisure", "auto", "apparel", "luxury", "cyclical", "consumer services", "homebuild", "retail", "house")),
+    ("Industrie", ("industrial", "aerospace", "defense", "construction", "transport", "engineering", "support services", "machinery", "airline")),
+    ("Finance", ("investment", "financial", "asset", "brokerage", "exchange", "finance", "closed end")),
+]
+
+
 def _sector(v: str) -> str:
     v = str(v or "").strip()
-    return SECT_FR.get(v.lower(), v if v and v.lower() != "nan" else "Autres")
+    if not v or v.lower() == "nan":
+        return "Autres"
+    if v.lower() in SECT_FR:
+        return SECT_FR[v.lower()]
+    low = v.lower()
+    return next((fr for fr, kws in SECT_KW if any(k in low for k in kws)), v)
 
 
 def _constituents(page: str, tcol: str, scol: str, conv) -> list[tuple[str, str, str]]:
@@ -345,11 +365,14 @@ def _constituents(page: str, tcol: str, scol: str, conv) -> list[tuple[str, str,
         nc = next((c for c in cols if c.split("[")[0] in ("Security", "Company", "Name")), None)
         if tc and sc and len(t) >= 15:
             t.columns = cols
-            out = []
+            out, seen = [], set()
             for _, row in t.iterrows():
                 tk = str(row[tc]).replace("\xa0", " ").strip()
-                if tk and tk.lower() != "nan":
-                    out.append((conv(tk), str(row[nc]) if nc else tk, _sector(row[sc])))
+                name = str(row[nc]) if nc else tk
+                base = re.sub(r"\s*\((class|series)[^)]*\)", "", name, flags=re.I).strip().lower()
+                if tk and tk.lower() != "nan" and base not in seen:  # une seule ligne par société (actions A / C…)
+                    seen.add(base)
+                    out.append((conv(tk), name, _sector(row[sc])))
             return out
     raise ValueError("tableau de composition introuvable")
 
@@ -399,11 +422,13 @@ def components(meta: dict, max_new: int = 900) -> tuple[dict, dict, dict]:
             chg = lambda base: None if base is None or base == 0 else round((last / base - 1) * 100, 2)
             at = lambda d: float(c[c.index <= d].iloc[-1]) if (c.index <= d).any() else None
             prev_year = c[c.index.year < end.year]
-            items.append({"s": s, "n": name[:40], "sec": sec, "mc": round(last * sh), "p": round(last, 2),
+            mc = last * sh / (100 if s.endswith(".L") else 1)  # Londres : cours en pence
+            items.append({"s": s, "n": name[:40], "sec": sec, "mc": round(mc), "p": round(last, 2),
                           "d1": chg(float(c.iloc[-2])), "w1": chg(at(end - timedelta(days=7))),
                           "m1": chg(at(end - timedelta(days=30))), "ytd": chg(float(prev_year.iloc[-1]) if len(prev_year) else None),
                           "y1": chg(at(end - timedelta(days=365))), "at": end.strftime("%Y-%m-%d")})
         items.sort(key=lambda i: -i["mc"])
-        out.append({"id": cid, "n": label, "zone": zone, "items": items, "total": len(lists[cid])})
+        cur = {"sp500": "USD", "smi": "CHF", "ftse": "GBP", "hsi": "HKD"}.get(cid, "EUR")
+        out.append({"id": cid, "n": label, "zone": zone, "cur": cur, "items": items, "total": len(lists[cid])})
     data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "indices": out}
     return data, meta, {"ok": bool(out), "n": sum(len(i["items"]) for i in out), "missing": missing, "errors": errors}

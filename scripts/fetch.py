@@ -355,12 +355,12 @@ def main() -> int:
         crypto_status = {"ok": False, "err": str(exc)[:160]}
     comp_status = {"ok": True, "skipped": "à jour (actualisation toutes les 4 h)"}
     old_comp = load(OUT / "components.json", {})
-    if old_comp.get("updated", "") < (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(timespec="minutes"):
+    if old_comp.get("v") != 2 or old_comp.get("updated", "") < (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(timespec="minutes"):
         try:
             comp, meta, comp_status = ops.components(load(OUT / "components_meta.json", {}))
             save(OUT / "components_meta.json", meta)
             if comp["indices"]:
-                save(OUT / "components.json", comp)
+                save(OUT / "components.json", {**comp, "v": 2})
         except Exception as exc:
             comp_status = {"ok": False, "err": str(exc)[:160]}
     try:
