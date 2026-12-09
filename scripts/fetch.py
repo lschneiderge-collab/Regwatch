@@ -359,6 +359,11 @@ def main() -> int:
             save(OUT / "macro.json", mac)
     except Exception as exc:
         macro_status = {"ok": False, "err": str(exc)[:160]}
+    try:
+        import research
+        research_status = research.run(CONFIG / "research.json", OUT, load(CONFIG / "ai.json", {}))
+    except Exception as exc:
+        research_status = {"ok": False, "err": str(exc)[:160]}
     comp_status = {"ok": True, "skipped": "à jour (actualisation toutes les 4 h)"}
     old_comp = load(OUT / "components.json", {})
     if old_comp.get("v") != 2 or old_comp.get("updated", "") < (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(timespec="minutes"):
@@ -377,7 +382,7 @@ def main() -> int:
         notify_status = {"active": False, "reason": f"erreur : {str(exc)[:140]}"}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
                                "feeds": feeds, "markets": markets, "funds": funds,
-                               "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status, "components": comp_status, "macro": macro_status,
+                               "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status, "components": comp_status, "macro": macro_status, "research": research_status,
                                "notify": notify_status})
     print(f"Calendrier: {cal_status} · Taux: {rates_status} · Alertes: {notify_status}")
     ok = sum(f["ok"] for f in feeds)

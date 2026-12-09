@@ -1,0 +1,21 @@
+{
+  "_note": "Maisons de recherche gratuites suivies. feeds = flux RSS directs essayés en premier ; gn = requête Google News utilisée si aucun flux direct ne répond. aliases = noms tels qu'ils apparaissent dans les classements StarMine (LSEG), pour relier les prix à la maison. Les badges de reconnaissance viennent uniquement de ce classement, relu automatiquement chaque semaine.",
+  "houses": [
+    {"id": "ing", "n": "ING THINK", "site": "https://think.ing.com/market/fx", "feeds": ["https://think.ing.com/rss/", "https://think.ing.com/feed/"], "gn": "site:think.ing.com", "aliases": ["ING", "ING Financial Markets", "ING Bank"]},
+    {"id": "rabo", "n": "RaboResearch", "site": "https://www.rabobank.com/knowledge", "feeds": [], "gn": "site:rabobank.com/knowledge", "aliases": ["Rabobank"]},
+    {"id": "mufg", "n": "MUFG Research", "site": "https://www.mufgresearch.com", "feeds": [], "gn": "MUFG currency strategist OR \"MUFG Research\"", "aliases": ["MUFG", "MUFG Bank", "MUFG Bank Ltd"]},
+    {"id": "danske", "n": "Danske Bank Research", "site": "https://research.danskebank.com", "feeds": [], "gn": "site:danskebank.com research FX OR rates", "aliases": ["Danske Bank"]},
+    {"id": "nordea", "n": "Nordea", "site": "https://www.nordea.com/en/news", "feeds": [], "gn": "Nordea strategist currency OR rates", "aliases": ["Nordea", "Nordea Markets"]},
+    {"id": "seb", "n": "SEB Research", "site": "https://sebgroup.com/press/news-and-press-releases", "feeds": [], "gn": "SEB strategist currency OR krona OR euro", "aliases": ["SEB", "Skandinaviska Enskilda Banken"]},
+    {"id": "abn", "n": "ABN AMRO Research", "site": "https://www.abnamro.com/research/en/our-research", "feeds": [], "gn": "site:abnamro.com research", "aliases": ["ABN AMRO"]},
+    {"id": "ubs", "n": "UBS (CIO)", "site": "https://www.ubs.com/global/en/wealthmanagement/insights.html", "feeds": [], "gn": "UBS CIO currency OR dollar OR franc forecast", "aliases": ["UBS"]},
+    {"id": "commerz", "n": "Commerzbank Research", "site": "https://www.commerzbank.de/group/en/research/", "feeds": [], "gn": "Commerzbank strategist currency OR euro OR franc", "aliases": ["Commerzbank"]},
+    {"id": "wells", "n": "Wells Fargo Economics", "site": "https://www.wellsfargo.com/cib/insights/economics/", "feeds": [], "gn": "Wells Fargo economists currency OR dollar forecast", "aliases": ["Wells Fargo", "Wells Fargo Securities"]},
+    {"id": "monex", "n": "Monex", "site": "https://www.monexeurope.com", "feeds": [], "gn": "Monex currency forecast OR FX", "aliases": ["Monex Europe", "Monex USA", "Monex"]},
+    {"id": "zkb", "n": "Zürcher Kantonalbank", "site": "https://www.zkb.ch/de/blog.html", "feeds": [], "gn": "ZKB Franken OR Devisen Prognose", "aliases": ["ZKB", "Zuercher Kantonalbank"]},
+    {"id": "reuters", "n": "Sondages Reuters (consensus)", "site": "https://www.reuters.com/markets/currencies/", "feeds": [], "gn": "\"Reuters poll\" currency OR dollar OR euro OR yen", "aliases": []}
+  ],
+  "keywords": ["fx", "currenc", "dollar", "euro", "eur/", "usd", "/usd", "jpy", "yen", "chf", "franc", "franken", "gbp", "sterling", "pound", "aud", "cad", "nzd", "cny", "yuan", "renminbi", "krona", "krone", "devisen", "rate", "yield", "treasur", "bund", "fed", "fomc", "ecb", "snb", "bank of japan", "boj", "bank of england", "boe", "central bank", "inflation", "carry", "swap", "repo", "liquidity", "forecast", "outlook"],
+  "max_ai_per_run": 45,
+  "days": 60
+}
