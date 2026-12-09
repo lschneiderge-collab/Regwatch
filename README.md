@@ -53,6 +53,14 @@ Le filtre **Priorité** de la Veille affiche les publications notées 2 ou 3.
 - GitHub Models, utilisé au départ, a été fermé par GitHub le 30 juillet 2026.
 - **Option payante** : `"provider": "anthropic"` dans `config/ai.json`, avec le secret `ANTHROPIC_API_KEY`.
 
+## Opérations FX / dérivés
+
+- **Agenda** (onglet) : places fermées sur 60 jours par devise (20 majeures et 16 non livrables), dates IMM, fins de mois et de trimestre, rolls CDS, jalons des dossiers. Calendriers issus de la bibliothèque `holidays` (calendriers de bourse ou de pays) : approximation, le calendrier CLS ou celui de la banque fait foi.
+- **Registre réglementaire** (onglet Agenda) : jalons des dossiers et publications ajoutées depuis la Veille (« + Registre »), avec statut et commentaire, exportables en CSV (ouvrable dans Excel). Statuts et commentaires restent dans le navigateur de l'iPhone : rien n'est publié sur le site.
+- **Taux de référence officiels** (onglet Marchés) : €STR et taux de dépôt (BCE), SOFR et EFFR (Fed de New York), SONIA (Banque d'Angleterre), SARON et taux directeur (BNS), cours de référence BCE. API publiques gratuites.
+- **IA actionnable** : pour les publications notées 2 ou 3, date d'effet, processus touchés (confirmation, reporting, marges, règlement, collatéral…) et action attendue. L'IA ne voit que le titre et un extrait : l'action est souvent « lire le texte » quand l'extrait ne suffit pas.
+- **Alertes et résumé du matin** via l'app gratuite ntfy : créer un nom de canal difficile à deviner, l'enregistrer comme secret `NTFY_TOPIC` dans GitHub, et s'y abonner dans l'app ntfy. Toute personne qui connaît le nom du canal peut lire les messages : n'y mettre que des informations publiques (c'est le cas ici).
+
 ## Limites connues
 
 - Les URL des flux n'ont pas toutes pu être testées avant la mise en ligne : vérifier l'état des sources après la première collecte.

@@ -37,7 +37,7 @@ Pour chacune, tu produis :
   1 = lien faible (marchés financiers en général) ;
   0 = sans rapport.
 - "motif" : si priorite >= 2, quelques mots qui disent pourquoi (ex. « EMIR 3 : compte actif ») ; sinon chaîne vide.
-- "date_effet" : date d'entrée en vigueur ou d'échéance au format AAAA-MM-JJ si elle figure dans le titre ou l'extrait (AAAA-MM-01 si seul le mois est donné) ; sinon chaîne vide. Ne devine jamais une date.
+- "date_effet" : date d'entrée en vigueur ou d'échéance au format AAAA-MM-JJ si elle figure dans le titre ou l'extrait (AAAA-MM-01 si seul le mois est donné) ; sinon chaîne vide. Jamais la date de publication ou du communiqué lui-même. Ne devine jamais une date.
 - "processus" : processus opérationnels touchés, parmi : confirmation (confirmation et affirmation des opérations), reporting (déclarations aux référentiels centraux, EMIR, CFTC, SFTR), marges (appels de marge, IM/VM, CCP), reglement (règlement-livraison, CLS, T+1, échecs), collateral (gestion du collatéral, haircuts), valorisation (prix, courbes, indices de référence), liquidite (financement, LCR, marché monétaire), kyc (onboarding, LBC/FT) ; ["aucun"] si rien de concret.
 - "action" : si priorite >= 2, l'action concrète attendue d'une équipe opérations FX / dérivés, en une phrase courte commençant par un verbe (ex. « Vérifier l'impact sur les cut-offs de confirmation ») ; sinon chaîne vide. N'invente pas d'obligation absente du texte : si le texte ne permet pas de conclure, écris « Lire le texte pour évaluer l'impact ».
 Les publications de presse peuvent être imprécises ou promotionnelles : ne leur donne pas plus de priorité que leur contenu ne le justifie.
@@ -235,7 +235,7 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
 
     for start in range(0, len(todo), size):
         batch = todo[start:start + size]
-        payload = [{"id": i["id"], "titre": i["t"], "extrait": i["s"][:300], "source": i["sn"],
+        payload = [{"id": i["id"], "titre": i["t"], "extrait": i["s"][:600], "source": i["sn"],
                     "type": "régulateur" if i["ty"] == "official" else "presse", "zone": i["z"]}
                    for i in batch]
         try:
