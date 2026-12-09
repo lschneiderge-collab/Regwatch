@@ -294,6 +294,7 @@ const heat = (v, kind, p) => {
   const t = Math.min(Math.abs(v) / SPAN[kind][p], 1), pct = Math.round(25 + 75 * t);
   return `color-mix(in srgb, ${v >= 0 ? '#14a35c' : '#e0342a'} ${pct}%, #2c3238)`;
 };
+const ISO = {'États-Unis': 'US', 'Canada': 'CA', 'Brésil': 'BR', 'Mexique': 'MX', 'Royaume-Uni': 'UK', 'Allemagne': 'DE', 'France': 'FR', 'Suisse': 'CH', 'Pays-Bas': 'NL', 'Italie': 'IT', 'Espagne': 'ES', 'Suède': 'SE', 'Chine': 'CN', 'Japon': 'JP', 'Inde': 'IN', 'Hong Kong': 'HK', 'Taïwan': 'TW', 'Corée': 'KR', 'Australie': 'AU', 'Singapour': 'SG'};
 const fmtCap = v => v >= 1e12 ? (v / 1e12).toLocaleString('fr-CH', {maximumFractionDigits: 2}) + ' bn' : v >= 1e9 ? Math.round(v / 1e9) + ' Md' : Math.round(v / 1e6) + ' M';
 function mapData(kind, p) {
   if (kind === 'crypto') {
@@ -303,7 +304,7 @@ function mapData(kind, p) {
   }
   const groups = {};
   for (const i of markets.items) if (i.cat === 'indices' && i.mw) (groups[i.rg] ||= []).push(i);
-  return Object.entries(groups).map(([g, l]) => ({g, items: l.sort((a, b) => b.mw - a.mw).map(i => ({k: i.s, w: i.mw, l: i.ct, v: i[p], sub: i.n,
+  return Object.entries(groups).map(([g, l]) => ({g, items: l.sort((a, b) => b.mw - a.mw).map(i => ({k: i.s, w: i.mw, l: i.ct, c: ISO[i.ct] || i.ct.slice(0, 2).toUpperCase(), v: i[p], sub: i.n,
     info: [['Indice', i.n], ['Niveau', fmtNum(i.p)], ['Poids carte', '≈ ' + i.mw.toLocaleString('fr-CH') + ' %'], ['1J', fmtPct(i.d1)], ['1S', fmtPct(i.w1)], ['1M', fmtPct(i.m1)], ['YTD', fmtPct(i.ytd)], ['1A', fmtPct(i.y1)], ['Cours du', day(i.at)]]}))
   })).sort((a, b) => b.items.reduce((s, i) => s + i.w, 0) - a.items.reduce((s, i) => s + i.w, 0));
 }
@@ -317,15 +318,15 @@ function mapHTML(kind) {
     if (pad) tiles += `<div class="tm-g" style="left:${G.x}px;top:${G.y}px;width:${G.w}px;height:${G.h}px"><span>${esc(G.g)}</span></div>`;
     for (const t of squarify(G.items, G.x + 1, G.y + 1 + pad, G.w - 2, G.h - 2 - pad)) {
       const big = Math.min(t.w, t.h), fs = Math.max(9, Math.min(28, big / 4.2));
-      const sel = ui.tile === t.k;
+      const sel = ui.tile === t.k, lab = t.c && t.l.length * fs * 0.62 > t.w - 6 ? t.c : t.l;
       tiles += `<button class="tm${sel ? ' sel' : ''}" data-tile="${esc(t.k)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${heat(t.v, kind, p)};font-size:${fs}px" aria-label="${esc(t.sub)} ${esc(fmtPct(t.v))}">
-        ${big > 26 ? `<b>${esc(t.l)}</b>` : ''}${big > 40 ? `<small>${t.v == null ? 'n.d.' : esc(fmtPct(t.v))}</small>` : ''}</button>`;
+        ${big > 16 && t.w > 22 ? `<b>${esc(lab)}</b>` : ''}${big > 40 ? `<small>${t.v == null ? 'n.d.' : esc(fmtPct(t.v))}</small>` : ''}</button>`;
     }
   }
   const sel = groups.flatMap(g => g.items).find(t => t.k === ui.tile);
-  const per = {d1: '1 jour', w1: '1 semaine', m1: '1 mois', ytd: 'depuis le 1er janvier', y1: '1 an'}[p];
+  const per = {d1: 'sur 1 jour', w1: 'sur 1 semaine', m1: 'sur 1 mois', ytd: 'depuis le 1er janvier', y1: 'sur 1 an'}[p];
   return `<div class="tm-box" style="width:${W}px;height:${H}px">${tiles}</div>
-    <div class="tm-leg"><span style="background:${heat(-SPAN[kind][p], kind, p)}"></span><small>−${SPAN[kind][p]} %</small><span style="background:${heat(0.0001, kind, p)}"></span><small>0</small><span style="background:${heat(SPAN[kind][p], kind, p)}"></span><small>+${SPAN[kind][p]} %</small><small class="tm-p">Variation sur ${per}</small></div>
+    <div class="tm-leg"><span style="background:${heat(-SPAN[kind][p], kind, p)}"></span><small>−${SPAN[kind][p]} %</small><span style="background:${heat(0.0001, kind, p)}"></span><small>0</small><span style="background:${heat(SPAN[kind][p], kind, p)}"></span><small>+${SPAN[kind][p]} %</small><small class="tm-p">Variation ${per}</small></div>
     ${sel ? `<div class="tm-info"><b>${esc(sel.sub)}</b><div class="kv">${sel.info.map(([l, v]) => `<div>${esc(l)}<b>${esc(v)}</b></div>`).join('')}</div></div>` : '<p class="hint">Touche une tuile pour le détail.</p>'}
     ${kind === 'crypto' ? `<label class="tg tm-opt"><span>Afficher stablecoins et actifs tokenisés<small>Masqués par défaut : stablecoins (toujours proches de 0 %), or et crédit tokenisés. Jetons « wrapped » et « staked » toujours exclus : ils doublonnent BTC, ETH, SOL…</small></span><span class="sw"><input type="checkbox" id="show-stable" ${st.showStable ? 'checked' : ''}><i></i></span></label>
       ${p === 'ytd' ? '<p class="hint warn">YTD non fourni par CoinGecko pour les cryptos : choisis 1J, 1S, 1M ou 1A.</p>' : ''}
