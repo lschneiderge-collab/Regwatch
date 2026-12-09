@@ -437,7 +437,10 @@ def components(meta: dict, max_new: int = 900) -> tuple[dict, dict, dict]:
 # ---------- taux, liquidité, positionnement (vue macro) ----------
 def _fred(sid: str, days: int = 800) -> list[tuple[str, float]]:
     start = (date.today() - timedelta(days=days)).isoformat()
-    r = _get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": start})
+    r = requests.get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": start}, timeout=60, headers={
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+        "Accept": "text/csv,*/*"})
+    r.raise_for_status()
     out = []
     for row in csv.reader(io.StringIO(r.text)):
         try:
@@ -457,7 +460,7 @@ def _at(obs: list[tuple[str, float]], days: int) -> float | None:
 TENORS = [("3M", 0.25), ("1A", 1), ("2A", 2), ("5A", 5), ("10A", 10), ("30A", 30)]
 US_IDS = {"3M": "DGS3MO", "1A": "DGS1", "2A": "DGS2", "5A": "DGS5", "10A": "DGS10", "30A": "DGS30"}
 EU_IDS = {"3M": "SR_3M", "1A": "SR_1Y", "2A": "SR_2Y", "5A": "SR_5Y", "10A": "SR_10Y", "30A": "SR_30Y"}
-CH_IDS = {"1A": "1J", "2A": "2J", "5A": "5J", "10A": "10J", "30A": "30J"}
+CH_IDS = {"1A": "1J", "2A": "2J", "5A": "5J", "10A": "10J0", "30A": "30J"}
 
 LIQ = [
     # id FRED, libellé, unité, diviseur, explication
@@ -477,6 +480,14 @@ def macro() -> tuple[dict, dict]:
     failed, curves, liq, cot = [], {}, [], []
     # Courbes
     try:
+        _fred("DGS10", 30)  # test rapide : si FRED ne répond pas, on n'insiste pas
+        fred_ok = True
+    except Exception as exc:
+        fred_ok = False
+        failed.append(f"FRED indisponible : {str(exc)[:90]}")
+    try:
+        if not fred_ok:
+            raise ValueError("FRED indisponible")
         us = {}
         for t, sid in US_IDS.items():
             us[t] = _fred(sid, 400)
@@ -525,7 +536,7 @@ def macro() -> tuple[dict, dict]:
             cv[ccy]["s210m1"] = None if a2 is None or a10 is None else round(((v10 - v2) - (a10 - a2)) * 100)
 
     # Liquidité
-    for sid, label, unit, div, why in LIQ:
+    for sid, label, unit, div, why in (LIQ if fred_ok else []):
         try:
             o = _fred(sid, 800)
             o = [(d, v / div) for d, v in o]
