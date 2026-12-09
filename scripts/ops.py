@@ -228,6 +228,10 @@ def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, di
     recent = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
     hot = [i for i in news if (i.get("ai") or {}).get("p") == 3 and i["d"] >= recent and i["id"] not in sent]
     n_alert = 0
+    if not state.get("welcome"):  # message de test à la première activation
+        nhot = sum(1 for i in news if (i.get("ai") or {}).get("p") == 3 and i["d"] >= recent)
+        if _push(topic, "RegWatch connecté ✅", f"Les alertes fonctionnent.\n\n• Alerte immédiate pour chaque publication en priorité haute ({nhot} sur les dernières 48 h, déjà vues : pas renvoyées).\n• Résumé chaque jour ouvré vers 7–8 h : veille, places fermées, échéances, taux.", 3, APP_URL, ["white_check_mark"]):
+            state["welcome"] = now.isoformat(timespec="minutes")
     if first_run:
         sent.update(i["id"] for i in hot)
     else:
@@ -271,4 +275,4 @@ def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, di
         if digest:
             state["digest"] = today
     state["sent"] = sorted(sent)[-800:]
-    return state, {"active": True, "alerts": n_alert, "digest": digest, "last_digest": state.get("digest")}
+    return state, {"active": True, "alerts": n_alert, "digest": digest, "last_digest": state.get("digest"), "welcome": state.get("welcome")}
