@@ -80,6 +80,12 @@
     <p class="hint">Rendements calculés sur cours ajustés des dividendes, dans la devise de cotation, nets des frais du fonds mais pas des frais de courtage ni des impôts. 2, 3 et 5 ans : rendement annualisé. Ratio rendement/risque : rendement annualisé sur 3 ans divisé par la volatilité. Classement limité à l'univers de <code>config/funds.json</code>, pas à tout le marché. Les performances passées ne préjugent pas des performances futures.</p>
   </section>
 
+  <section id="v-research" class="view" hidden>
+    <div class="seg" id="rs-view"><button data-v="feed" class="on">Fil</button><button data-v="fc">Prévisions</button><button data-v="score">Palmarès</button></div>
+    <div class="chips scroll" id="rs-f"></div>
+    <div id="rs-list"></div>
+  </section>
+
   <section id="v-saved" class="view" hidden>
     <div id="saved-list"></div>
   </section>
@@ -126,6 +132,7 @@
   <button data-tab="agenda"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h3" /></svg><span>Agenda</span></button>
   <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8" /></svg><span>Marchés</span></button>
   <button data-tab="funds"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg><span>Fonds</span></button>
+  <button data-tab="research"><svg viewBox="0 0 24 24"><path d="M4 19V5 M4 19h16 M8 15l3-4 3 2 4-6" /><circle cx="18" cy="7" r="1.6"/></svg><span>Analyses</span></button>
   <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg><span>Suivis</span></button>
   <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span></button>
 </nav>

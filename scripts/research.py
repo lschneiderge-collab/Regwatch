@@ -86,7 +86,8 @@ def collect(cfg: dict, old: dict) -> tuple[list[dict], dict]:
                 got, how = _entries(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"), "gn"
             except Exception as exc:
                 err.append(f"Google News : {str(exc)[:60]}")
-        n = 0
+        n, seen = 0, set()
+        own = [o.lower() for o in h.get("own", [])]
         for e in got[:60]:
             t, u = _clean(e.get("title", ""), 220), e.get("link", "")
             if not t or not u:
@@ -95,6 +96,12 @@ def collect(cfg: dict, old: dict) -> tuple[list[dict], dict]:
             if how == "gn":
                 src = _clean((e.get("source") or {}).get("title", ""), 60)
                 t = re.sub(r"\s+-\s+[^-]{2,60}$", "", t)
+                if own and not any(o in src.lower() for o in own):
+                    continue  # reprise par un site tiers : pas une publication de la maison
+            norm = re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+            if norm in seen:
+                continue
+            seen.add(norm)
             x = _clean(e.get("summary", ""), 500)
             if how == "gn" or x.startswith(t[:40]):
                 x = ""
@@ -107,7 +114,10 @@ def collect(cfg: dict, old: dict) -> tuple[list[dict], dict]:
             n += 1
         health[h["id"]] = {"ok": bool(got), "via": how, "n": n, "err": err[:2]}
     # garde les notes encore récentes qui ne sont plus dans les flux
+    ownmap = {h["id"]: [o.lower() for o in h.get("own", [])] for h in cfg["houses"]}
     for iid, i in prev.items():
+        if i.get("via") == "gn" and ownmap.get(i["h"]) and not any(o in (i.get("src") or "").lower() for o in ownmap[i["h"]]):
+            continue
         if iid not in items and i.get("d", "") >= since:
             items[iid] = i
     return sorted(items.values(), key=lambda i: i["d"], reverse=True), health
@@ -164,7 +174,12 @@ def _on(hist: dict, d: str):
 
 def ledger(items: list[dict], old: dict) -> tuple[dict, list]:
     """Registre des prévisions : ajoute les nouvelles, solde celles arrivées à échéance."""
-    fc = {f["k"]: f for f in old.get("fc", [])}
+    fc, sig = {}, set()
+    for f in old.get("fc", []):
+        g = (f["h"], f["a"], f["lv"], f["due"][:7])
+        if g not in sig:
+            sig.add(g)
+            fc[f["k"]] = f
     errors, hist = [], {}
 
     def H(a):
@@ -178,11 +193,13 @@ def ledger(items: list[dict], old: dict) -> tuple[dict, list]:
 
     for i in items:
         for p in (i.get("ai") or {}).get("fc", []):
-            k = hashlib.sha1(f"{i['h']}|{p['a']}|{p['lv']}|{i['d'][:10]}".encode()).hexdigest()[:12]
-            if k in fc:
-                continue
             d0 = i["d"][:10]
             due = p["dc"] or (date.fromisoformat(d0) + timedelta(days=round(p["hm"] * 30.44))).isoformat()
+            g = (i["h"], p["a"], p["lv"], due[:7])
+            k = hashlib.sha1("|".join(map(str, g)).encode()).hexdigest()[:12]
+            if k in fc or g in sig:
+                continue  # même prévision reprise par plusieurs articles
+            sig.add(g)
             if due <= d0:
                 continue
             h = H(p["a"])
@@ -253,7 +270,7 @@ def starmine(houses_cfg: list[dict]) -> tuple[list[dict], dict]:
     alias = {a.lower(): h["id"] for h in houses_cfg for a in h.get("aliases", [])}
     out = []
     for y, typ, rk, c, sc in rows:
-        if y not in years or rk > 10:
+        if y not in years or rk > 10 or "FX" not in typ:  # les autres catégories portent des noms de pays ambigus
             continue
         out.append({"y": y, "ty": typ, "r": rk, "c": c, "sc": sc, "h": alias.get(c.lower())})
     return out, {"ok": True, "rows": len(rows), "kept": len(out), "years": years, "types": sorted({t for _, t, *_ in rows})[:40]}
@@ -278,16 +295,17 @@ def run(cfg_path, out_dir, ai_cfg: dict) -> dict:
     book, errs = ledger(items, load("forecasts.json", {}))
     status["ledger"] = {"n": len(book["fc"]), "open": sum(f["st"] == "open" for f in book["fc"]), "errors": errs[:4]}
     recog = old.get("recog", [])
-    if not recog or old.get("recog_at", "") < (NOW - timedelta(days=7)).isoformat():
+    if not recog or old.get("recog_v") != 2 or old.get("recog_at", "") < (NOW - timedelta(days=7)).isoformat():
         try:
             recog, st = starmine(cfg["houses"])
             status["starmine"] = st
             old["recog_at"] = NOW.isoformat(timespec="minutes")
+            old["recog_v"] = 2
         except Exception as exc:
             status["starmine"] = {"ok": False, "err": str(exc)[:160]}
     data = {"updated": NOW.isoformat(timespec="minutes"),
             "houses": [{k: h[k] for k in ("id", "n", "site")} for h in cfg["houses"]],
-            "items": items, "scores": scores(book, houses), "recog": recog, "recog_at": old.get("recog_at"),
+            "items": items, "scores": scores(book, houses), "recog": recog, "recog_at": old.get("recog_at"), "recog_v": old.get("recog_v"),
             "recog_src": STARMINE}
     (out_dir / "research.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out_dir / "forecasts.json").write_text(json.dumps({"updated": data["updated"], **book}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

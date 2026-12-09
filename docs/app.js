@@ -11,8 +11,8 @@ let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
-const ui = {cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []}, macro = null;
+const ui = {rsView: 'feed', rsF: 'all', cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []}, macro = null, research = null, fcs = {fc: []};
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,8 +25,10 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s, f, c, r, cr, cp, mc] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto'), getJSON('components'), getJSON('macro')]);
+  const [n, m, s, f, c, r, cr, cp, mc, rsr, fcr] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates'), getJSON('crypto'), getJSON('components'), getJSON('macro'), getJSON('research'), getJSON('forecasts')]);
   if (mc.status === 'fulfilled') macro = mc.value;
+  if (rsr.status === 'fulfilled') research = rsr.value;
+  if (fcr.status === 'fulfilled') fcs = fcr.value;
   if (c.status === 'fulfilled') cal = c.value;
   if (r.status === 'fulfilled') rates = r.value;
   if (cr.status === 'fulfilled') crypto = cr.value;
@@ -601,17 +603,73 @@ function renderSettings() {
 }
 
 /* ---------- rendu global ---------- */
-const titles = {news: 'Veille', agenda: 'Agenda', markets: 'Marchés', funds: 'Fonds', saved: 'Suivis', settings: 'Réglages'};
+const titles = {news: 'Veille', agenda: 'Agenda', markets: 'Marchés', funds: 'Fonds', research: 'Analyses', saved: 'Suivis', settings: 'Réglages'};
 function render() {
   const tab = st.tab;
   for (const t of Object.keys(titles)) $('#v-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#title').textContent = titles[tab];
-  const upd = tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : tab === 'agenda' ? cal.updated : news.updated;
+  const upd = tab === 'research' ? research?.updated : tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : tab === 'agenda' ? cal.updated : news.updated;
   const asOf = tab === 'markets' ? lastAt(markets.items) : tab === 'funds' ? lastAt(funds.items) : '';
   $('#meta').textContent = upd ? `Actualisé ${stamp(upd)} (${rel(upd)})${asOf ? ` · cours au ${day(asOf)}` : ''}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
   $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
-  ({news: renderNews, agenda: renderAgenda, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
+  ({news: renderNews, agenda: renderAgenda, markets: renderMarkets, funds: renderFunds, research: renderResearch, saved: renderSaved, settings: renderSettings})[tab]();
+}
+
+/* ---------- Analyses (recherche de marché) ---------- */
+const TH = {fx: 'Change', taux: 'Taux', banques_centrales: 'Banques centrales', macro: 'Macro', autre: 'Autre'};
+const AS = {EURUSD: 'EUR/USD', USDJPY: 'USD/JPY', USDCHF: 'USD/CHF', EURCHF: 'EUR/CHF', GBPUSD: 'GBP/USD', EURGBP: 'EUR/GBP', AUDUSD: 'AUD/USD', USDCAD: 'USD/CAD', NZDUSD: 'NZD/USD', USDCNY: 'USD/CNY', EURJPY: 'EUR/JPY', US10Y: 'Treasury 10 ans (%)'};
+function medals(hid) {
+  const r = (research?.recog || []).filter(x => x.h === hid && x.r <= 5).sort((a, b) => b.y - a.y || a.r - b.r);
+  return r.slice(0, 2).map(x => `<span class="medal" title="StarMine (LSEG), prévisions des sondages Reuters">🏅 ${esc(x.ty)} ${esc(x.y)} : n°${x.r}</span>`).join('');
+}
+function renderResearch() {
+  document.querySelectorAll('#rs-view button').forEach(b => b.classList.toggle('on', b.dataset.v === ui.rsView));
+  const H = Object.fromEntries((research?.houses || []).map(h => [h.id, h]));
+  const nm = id => H[id]?.n || id;
+  if (!research) { $('#rs-f').innerHTML = ''; $('#rs-list').innerHTML = '<p class="empty">En attente de la première collecte.</p>'; return; }
+  const fmt = (v, a) => v == null ? '—' : v.toLocaleString('fr-CH', {maximumFractionDigits: a === 'USDJPY' || a === 'EURJPY' ? 2 : a === 'US10Y' ? 2 : 4});
+  if (ui.rsView === 'feed') {
+    const items = research.items || [];
+    const opts = [['all', 'Tout'], ['fc', 'Avec prévision'], ...Object.entries(TH).filter(([k]) => items.some(i => i.ai?.th === k)), ...research.houses.filter(h => items.some(i => i.h === h.id)).map(h => ['h:' + h.id, h.n])];
+    $('#rs-f').innerHTML = opts.map(([v, l]) => `<button class="chip${ui.rsF === v ? ' on' : ''}" data-rsf="${esc(v)}">${esc(l)}</button>`).join('');
+    const keep = i => ui.rsF === 'all' || (ui.rsF === 'fc' ? i.ai?.fc?.length : ui.rsF.startsWith('h:') ? i.h === ui.rsF.slice(2) : i.ai?.th === ui.rsF);
+    const list = items.filter(keep).slice(0, 80);
+    $('#rs-list').innerHTML = list.map(i => `<div class="rs"><div class="rs-h"><b>${esc(nm(i.h))}</b>${medals(i.h)}<span>${esc(day(i.d.slice(0, 10)))}</span>${i.ai ? `<span>· ${esc(TH[i.ai.th] || '')}</span>` : ''}</div>
+        <a href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.t)}</a>
+        ${i.ai && i.ai.s !== i.t ? `<p>${esc(i.ai.s)}</p>` : ''}
+        ${i.ai?.vu ? `<span class="vu">${esc(i.ai.vu)}</span>` : ''}
+        ${(i.ai?.fc || []).map(f => `<span class="vu">🎯 ${esc(AS[f.a] || f.a)} ${fmt(f.lv, f.a)} ${f.dc ? 'au ' + esc(day(f.dc)) : 'à ' + f.hm + ' mois'}</span>`).join(' ')}
+        ${!i.ai ? '<p class="hint">Analyse IA en attente.</p>' : ''}</div>`).join('') || '<p class="empty">Aucune note.</p>';
+    $('#rs-list').innerHTML += `<p class="hint">Notes publiques des maisons suivies (flux RSS ou Google News, limité aux publications de la maison elle-même). Résumé et prévisions extraits par l'IA depuis le titre et l'extrait seulement : ouvre la note avant de t'en servir. 🏅 = top 5 d'un classement FX StarMine (LSEG) sur les 2 dernières années.</p>`;
+    return;
+  }
+  $('#rs-f').innerHTML = '';
+  const F = fcs.fc || [];
+  if (ui.rsView === 'fc') {
+    const open = F.filter(f => f.st === 'open'), done = F.filter(f => f.st === 'done').reverse();
+    const card = f => {
+      const up = f.lv > f.s0, prog = f.now != null ? (f.now - f.s0) / (f.lv - f.s0) * 100 : null;
+      return `<div class="fc"><div><b>${esc(AS[f.a] || f.a)}</b> → ${fmt(f.lv, f.a)} <small>${up ? 'hausse' : 'baisse'} attendue</small><br><small>${esc(nm(f.h))} · émise le ${esc(day(f.d0))} à ${fmt(f.s0, f.a)}</small></div>
+        <div class="r">${f.st === 'done' ? `<b class="${f.ok ? 'up' : 'down'}-t">${f.ok ? '✓ bon sens' : '✗ mauvais sens'}</b><br><small>réel ${fmt(f.s1, f.a)} · écart ${f.err} %</small>`
+          : `<b>${fmt(f.now, f.a)}</b><br><small>échéance ${esc(day(f.due))}${prog != null ? ` · ${Math.round(prog)} % du chemin` : ''}</small>`}</div>
+        <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.t)}</a></div>`;
+    };
+    $('#rs-list').innerHTML = `<p class="grp">En cours (${open.length})</p>${open.map(card).join('') || '<p class="empty">Aucune prévision chiffrée relevée pour l\'instant.</p>'}
+      ${done.length ? `<p class="grp">Échues (${done.length})</p>${done.map(card).join('')}` : ''}
+      <p class="hint">Seules les prévisions chiffrées avec une échéance sont enregistrées. Un niveau trop éloigné du cours (erreur d'extraction probable) est écarté. « Bon sens » = le cours a bougé dans la direction annoncée entre l'émission et l'échéance ; l'écart compare le cours réel au niveau visé. « % du chemin » : 100 % = cible atteinte. Cours Yahoo (clôture).</p>`;
+    return;
+  }
+  const S = research.scores || [];
+  const rec = (research.recog || []).filter(x => x.r <= 10);
+  const types = [...new Set(rec.map(x => x.y + '|' + x.ty))].sort().reverse();
+  $('#rs-list').innerHTML = `<p class="grp">Notre historique de prévisions</p>
+    ${S.length ? `<table class="sc"><tr><th>Maison</th><th>Échues</th><th>Bon sens</th><th>Écart médian</th><th>En cours</th></tr>${S.map(x => `<tr><td>${esc(nm(x.h))}</td><td>${x.n}</td><td>${x.hit == null ? '—' : x.hit + ' %'}</td><td>${x.med == null ? '—' : x.med + ' %'}</td><td>${x.open}</td></tr>`).join('')}</table>` : '<p class="empty">Pas encore de prévision enregistrée.</p>'}
+    <p class="hint">Calculé par l'app à partir des prévisions publiques relevées depuis le 9.12.2026. En dessous d'une vingtaine de prévisions échues par maison, le résultat relève du hasard : il faut 6 à 12 mois pour qu'il signifie quelque chose.</p>
+    <p class="grp">Reconnaissance : StarMine (LSEG)</p>
+    ${types.map(k => { const [y, ty] = k.split('|'); const rows = rec.filter(x => x.y === y && x.ty === ty).sort((a, b) => a.r - b.r);
+      return `<table class="sc"><tr><th>${esc(ty)} ${esc(y)}</th><th>Score</th></tr>${rows.map(x => `<tr><td>${x.r}. ${x.h ? `<b>${esc(x.c)}</b>` : esc(x.c)}</td><td>${esc(x.sc)}</td></tr>`).join('')}</table>`; }).join('') || '<p class="empty">Classement indisponible.</p>'}
+    <p class="hint">Prix annuels des prévisionnistes les plus précis dans les sondages Reuters, publiés par LSEG (<a href="${esc(research.recog_src)}" target="_blank" rel="noopener">source</a>), relus chaque semaine. En gras : maisons dont la recherche gratuite est suivie ici. Les classements Bloomberg ne sont pas repris : ils sont réservés aux abonnés et ne circulent que via les communiqués des gagnants.</p>`;
 }
 
 /* ---------- vu / à lire, annulation ---------- */
@@ -764,6 +822,8 @@ document.addEventListener('click', e => {
   if (t.closest('#fd-dom')) { st.fDom = d.v; ui.fCat = 'all'; persist(); render(); return; }
   if (d.open) { ui.open = ui.open === d.open ? null : d.open; render(); return; }
   if (t.closest('#news-mode')) { st.mode = d.v; ui.limit = PAGE; persist(); render(); return; }
+  if (t.closest('#rs-view')) { ui.rsView = d.v; render(); return; }
+  if (d.rsf) { ui.rsF = d.rsf; render(); return; }
   if (t.closest('#mk-period')) { st.period = d.v; persist(); render(); return; }
   if (t.id === 'more') { ui.limit += PAGE; render(); return; }
   if (t.id === 'refresh') { load(); return; }
