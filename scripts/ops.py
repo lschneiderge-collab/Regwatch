@@ -432,3 +432,137 @@ def components(meta: dict, max_new: int = 900) -> tuple[dict, dict, dict]:
         out.append({"id": cid, "n": label, "zone": zone, "cur": cur, "items": items, "total": len(lists[cid])})
     data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "indices": out}
     return data, meta, {"ok": bool(out), "n": sum(len(i["items"]) for i in out), "missing": missing, "errors": errors}
+
+
+# ---------- taux, liquidité, positionnement (vue macro) ----------
+def _fred(sid: str, days: int = 800) -> list[tuple[str, float]]:
+    start = (date.today() - timedelta(days=days)).isoformat()
+    r = _get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": start})
+    out = []
+    for row in csv.reader(io.StringIO(r.text)):
+        try:
+            out.append((row[0], float(row[1])))
+        except (ValueError, IndexError):
+            continue
+    if not out:
+        raise ValueError(f"FRED {sid} vide : {r.text[:80]!r}")
+    return out
+
+
+def _at(obs: list[tuple[str, float]], days: int) -> float | None:
+    ref = (date.fromisoformat(obs[-1][0]) - timedelta(days=days)).isoformat()
+    return next((v for d, v in reversed(obs) if d <= ref), None)
+
+
+TENORS = [("3M", 0.25), ("1A", 1), ("2A", 2), ("5A", 5), ("10A", 10), ("30A", 30)]
+US_IDS = {"3M": "DGS3MO", "1A": "DGS1", "2A": "DGS2", "5A": "DGS5", "10A": "DGS10", "30A": "DGS30"}
+EU_IDS = {"3M": "SR_3M", "1A": "SR_1Y", "2A": "SR_2Y", "5A": "SR_5Y", "10A": "SR_10Y", "30A": "SR_30Y"}
+CH_IDS = {"1A": "1J", "2A": "2J", "5A": "5J", "10A": "10J", "30A": "30J"}
+
+LIQ = [
+    # id FRED, libellé, unité, diviseur, explication
+    ("RRPONTSYD", "Reverse repo de la Fed (ON RRP)", "Md$", 1, "Liquidité excédentaire placée à la Fed ; proche de zéro = coussin de liquidité épuisé"),
+    ("RPONTSYD", "Repo de la Fed (facilité permanente)", "Md$", 1, "Recours des banques au financement de la Fed ; un pic signale une tension sur le repo"),
+    ("WRESBAL", "Réserves des banques à la Fed", "Md$", 1000, "Baisse durable = liquidité en dollar plus rare"),
+    ("WALCL", "Bilan de la Fed", "Md$", 1000, "Réduction du bilan (QT) ou expansion"),
+    ("STLFSI4", "Indice de stress financier (Fed de St. Louis)", "", 1, "0 = normal ; au-dessus de 0 = stress supérieur à la moyenne"),
+    ("BAMLH0A0HYM2", "Écart de crédit haut rendement US", "%", 1, "Prime de risque des obligations à haut rendement ; hausse rapide = aversion au risque"),
+    ("DTWEXBGS", "Dollar pondéré par les échanges (Fed)", "", 1, "Indice large du dollar"),
+]
+
+COT = {"EUR": "099741", "JPY": "097741", "CHF": "092741", "GBP": "096742", "CAD": "090741", "AUD": "232741", "MXN": "095741", "NZD": "112741"}
+
+
+def macro() -> tuple[dict, dict]:
+    failed, curves, liq, cot = [], {}, [], []
+    # Courbes
+    try:
+        us = {}
+        for t, sid in US_IDS.items():
+            us[t] = _fred(sid, 400)
+        curves["USD"] = us
+    except Exception as exc:
+        failed.append(f"courbe USD : {str(exc)[:90]}")
+    try:
+        key = "YC/B.U2.EUR.4F.G_N_A.SV_C_YM." + "+".join(EU_IDS.values())
+        r = _get(f"https://data-api.ecb.europa.eu/service/data/{key}?lastNObservations=300&format=csvdata")
+        by = {}
+        for x in csv.DictReader(io.StringIO(r.text)):
+            by.setdefault(x["DATA_TYPE_FM"], []).append((x["TIME_PERIOD"], float(x["OBS_VALUE"])))
+        curves["EUR"] = {t: sorted(by[k]) for t, k in EU_IDS.items() if by.get(k)}
+    except Exception as exc:
+        failed.append(f"courbe EUR : {str(exc)[:90]}")
+    try:
+        ch = {}
+        for t, k in CH_IDS.items():
+            ch[t] = _snb("rendoblid", k)
+        curves["CHF"] = ch
+    except Exception as exc:
+        failed.append(f"courbe CHF : {str(exc)[:160]}")
+
+    cv = {}
+    for ccy, pts in curves.items():
+        pts = {t: o for t, o in pts.items() if o}
+        if not pts:
+            continue
+        cv[ccy] = {"at": max(o[-1][0] for o in pts.values()),
+                   "pts": [{"t": t, "x": x, "v": pts[t][-1][1], "m1": _at(pts[t], 30), "y1": _at(pts[t], 365)} for t, x in TENORS if t in pts],
+                   "h2": [v for _, v in pts.get("2A", [])[-260:]], "h10": [v for _, v in pts.get("10A", [])[-260:]]}
+
+    def tenor(ccy, t, k="v"):
+        return next((p[k] for p in cv.get(ccy, {}).get("pts", []) if p["t"] == t), None)
+    spreads = []
+    for a, b in (("USD", "EUR"), ("USD", "CHF"), ("EUR", "CHF")):
+        v, m = tenor(a, "2A"), tenor(b, "2A")
+        v1, m1 = tenor(a, "2A", "m1"), tenor(b, "2A", "m1")
+        if v is not None and m is not None:
+            spreads.append({"n": f"Écart 2 ans {a} – {b}", "v": round((v - m) * 100), "m1": None if v1 is None or m1 is None else round(((v - m) - (v1 - m1)) * 100)})
+    for ccy in cv:
+        v2, v10 = tenor(ccy, "2A"), tenor(ccy, "10A")
+        a2, a10 = tenor(ccy, "2A", "m1"), tenor(ccy, "10A", "m1")
+        if v2 is not None and v10 is not None:
+            cv[ccy]["s210"] = round((v10 - v2) * 100)
+            cv[ccy]["s210m1"] = None if a2 is None or a10 is None else round(((v10 - v2) - (a10 - a2)) * 100)
+
+    # Liquidité
+    for sid, label, unit, div, why in LIQ:
+        try:
+            o = _fred(sid, 800)
+            o = [(d, v / div) for d, v in o]
+            last = o[-1][1]
+            w1, m1, y1 = _at(o, 7), _at(o, 30), _at(o, 365)
+            liq.append({"id": sid, "n": label, "u": unit, "why": why, "v": round(last, 2), "at": o[-1][0],
+                        "w1": None if w1 is None else round(last - w1, 2), "m1": None if m1 is None else round(last - m1, 2),
+                        "y1": None if y1 is None else round(last - y1, 2), "h": [round(v, 2) for _, v in o[-260:]]})
+        except Exception as exc:
+            failed.append(f"{sid} : {str(exc)[:80]}")
+
+    # Positionnement CFTC (Traders in Financial Futures, futures seuls)
+    try:
+        codes = ",".join(f"'{c}'" for c in COT.values())
+        since = (date.today() - timedelta(days=3 * 366)).isoformat()
+        r = _get("https://publicreporting.cftc.gov/resource/gpe5-46if.json", params={
+            "$where": f"cftc_contract_market_code in({codes}) AND report_date_as_yyyy_mm_dd >= '{since}'",
+            "$order": "report_date_as_yyyy_mm_dd ASC", "$limit": 5000})
+        rows = r.json()
+        if not rows or "lev_money_positions_long" not in rows[0]:
+            raise ValueError(f"champs inattendus : {sorted(rows[0])[:20] if rows else 'aucune ligne'}")
+        by = {}
+        for x in rows:
+            by.setdefault(x["cftc_contract_market_code"], []).append(x)
+        n = lambda x, k: float(x.get(k) or 0)
+        for ccy, code in COT.items():
+            h = by.get(code, [])
+            if len(h) < 10:
+                continue
+            lev = [n(x, "lev_money_positions_long") - n(x, "lev_money_positions_short") for x in h]
+            am = [n(x, "asset_mgr_positions_long") - n(x, "asset_mgr_positions_short") for x in h]
+            lo, hi = min(lev), max(lev)
+            cot.append({"c": ccy, "at": h[-1]["report_date_as_yyyy_mm_dd"][:10], "lev": round(lev[-1]), "levw": round(lev[-1] - lev[-2]),
+                        "am": round(am[-1]), "oi": round(n(h[-1], "open_interest_all")),
+                        "idx": round((lev[-1] - lo) / (hi - lo) * 100) if hi > lo else 50, "h": [round(v) for v in lev[-156:]]})
+    except Exception as exc:
+        failed.append(f"COT CFTC : {str(exc)[:160]}")
+
+    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "curves": cv, "spreads": spreads, "liq": liq, "cot": cot}
+    return data, {"ok": bool(cv or liq or cot), "curves": list(cv), "liq": len(liq), "cot": len(cot), "failed": failed}
