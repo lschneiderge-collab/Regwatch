@@ -171,19 +171,19 @@ def rates() -> tuple[dict, dict]:
     items, failed = [], []
     for rid, label, grp, fn in RATES:
         try:
-            obs = fn()
+            obs = [((d + "-01")[:10] if len(d) == 7 else d[:10], v) for d, v in fn()]
             if not obs:
                 raise ValueError("aucune observation")
+            last_d, last = obs[-1]
+            prev = obs[-2][1] if len(obs) > 1 else None
+            ref = (date.fromisoformat(last_d) - timedelta(days=30)).isoformat()
+            m1 = next((v for d, v in reversed(obs) if d <= ref), None)
+            items.append({"id": rid, "n": label, "g": grp, "v": last, "at": last_d,
+                          "d1": None if prev is None else round((last - prev) * 100, 1),
+                          "m1": None if m1 is None else round((last - m1) * 100, 1),
+                          "h": [v for _, v in obs[-60:]]})
         except Exception as exc:
             failed.append(f"{rid}: {str(exc)[:90]}")
-            continue
-        last_d, last = obs[-1]
-        prev = obs[-2][1] if len(obs) > 1 else None
-        m1 = next((v for d, v in reversed(obs) if d <= (date.fromisoformat(last_d[:10]) - timedelta(days=30)).isoformat()), None)
-        items.append({"id": rid, "n": label, "g": grp, "v": last, "at": last_d[:10],
-                      "d1": None if prev is None else round((last - prev) * 100, 1),
-                      "m1": None if m1 is None else round((last - m1) * 100, 1),
-                      "h": [v for _, v in obs[-60:]]})
     fx = []
     try:
         r = _get(f"https://data-api.ecb.europa.eu/service/data/EXR/D.{'+'.join(ECB_FX)}.EUR.SP00.A?lastNObservations=2&format=csvdata")

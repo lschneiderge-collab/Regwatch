@@ -139,6 +139,7 @@ class GitHubModels:
             if r.status_code in (500, 502, 503, 504) and model != self.models[-1]:
                 continue  # toujours surchargé : modèle suivant pour ce lot
             if r.status_code in (404, 410) or (r.status_code == 400 and "model" in r.text.lower()):
+                self.quota_msgs = getattr(self, "quota_msgs", []) + [f"{model} retiré (HTTP {r.status_code}) : {r.text[:160]}"]
                 self.models.remove(model)  # modèle retiré du catalogue : on passe au suivant
                 continue
             if r.status_code in (401, 403):
