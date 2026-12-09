@@ -97,6 +97,20 @@ def calendar(dossiers: list[dict], days: int = 60) -> dict:
             if today <= d <= end and m not in (3, 6, 9, 12):
                 add(d, {"k": "mend", "t": "Fin de mois : pics de règlements et d'appels de marge"})
 
+    try:
+        import json as _json
+        from pathlib import Path
+        evs = _json.loads((Path(__file__).resolve().parent.parent / "config" / "events.json").read_text(encoding="utf-8"))["events"]
+        last = max(e["d"] for e in evs)
+        if (date.fromisoformat(last) - today).days < 45:
+            errors.append(f"calendrier banques centrales / stats : dernière date {last}, à compléter dans config/events.json")
+        for e in evs:
+            d = date.fromisoformat(e["d"])
+            if today <= d <= end:
+                add(d, {**{k: v for k, v in e.items() if k != "d"}, "major": True})
+    except Exception as exc:
+        errors.append(f"events.json : {exc}"[:80])
+
     for dos in dossiers:
         for m in dos.get("milestones", []):
             if len(m["d"]) == 10:
@@ -261,7 +275,8 @@ def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, di
             if dday["d"] > horizon:
                 break
             ccys = [e["ccy"] for e in dday["ev"] if e["k"] == "closed"]
-            other = [e["t"] for e in dday["ev"] if e["k"] in ("imm", "qend", "reg", "roll")]
+            other = [(f"🏦 {e['who']} {e['h']} " if e["k"] == "cb" else f"📈 {e['h']} " if e["k"] == "eco" else "") + e["t"]
+                     for e in dday["ev"] if e["k"] in ("cb", "eco", "imm", "qend", "reg", "roll")]
             lab = date.fromisoformat(dday["d"]).strftime("%d.%m")
             if ccys:
                 evs.append(f"{lab} fermé : {', '.join(ccys[:12])}{'…' if len(ccys) > 12 else ''}")
@@ -646,5 +661,42 @@ def macro() -> tuple[dict, dict]:
     except Exception as exc:
         failed.append(f"COT CFTC : {str(exc)[:160]}")
 
-    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "curves": cv, "spreads": spreads, "liq": liq, "cot": cot}
-    return data, {"ok": bool(cv or liq or cot), "curves": list(cv), "liq": len(liq), "cot": len(cot), "failed": failed}
+    # Baromètre de volatilité : structure par terme du VIX + volatilité réalisée des majeures FX
+    vol = {"term": [], "fx": []}
+    try:
+        import math
+        term = {}
+        for sym, lab in (("^VIX9D", "9 j"), ("^VIX", "1 mois"), ("^VIX3M", "3 mois")):
+            try:
+                o = _yahoo(sym)
+                term[lab] = o
+                vol["term"].append({"t": lab, "v": round(o[-1][1], 2), "at": o[-1][0]})
+            except Exception as exc:
+                failed.append(f"{sym} : {str(exc)[:60]}")
+        if "1 mois" in term and "3 mois" in term:
+            m3 = dict(term["3 mois"])
+            r = [(d, v / m3[d]) for d, v in term["1 mois"] if d in m3 and m3[d]]
+            vol["ratio"] = round(r[-1][1], 3)
+            vol["ratio_h"] = [round(v, 3) for _, v in r[-260:]]
+        for sym, lab in (("EURUSD=X", "EUR/USD"), ("USDJPY=X", "USD/JPY"), ("USDCHF=X", "USD/CHF"), ("EURCHF=X", "EUR/CHF"),
+                         ("GBPUSD=X", "GBP/USD"), ("AUDUSD=X", "AUD/USD"), ("USDCAD=X", "USD/CAD"), ("USDCNY=X", "USD/CNY")):
+            try:
+                o = _yahoo(sym)
+                px = [v for _, v in o]
+                ret = [math.log(px[i] / px[i - 1]) for i in range(1, len(px)) if px[i - 1] > 0 and px[i] > 0]
+                def rv(seg):
+                    m = sum(seg) / len(seg)
+                    return math.sqrt(sum((x - m) ** 2 for x in seg) / (len(seg) - 1)) * math.sqrt(252) * 100
+                roll = [rv(ret[i - 20:i]) for i in range(20, len(ret) + 1)]
+                yr = roll[-252:]
+                cur = roll[-1]
+                vol["fx"].append({"c": lab, "at": o[-1][0], "v1m": round(cur, 2), "v3m": round(rv(ret[-63:]), 2),
+                                  "pct": round(sum(1 for x in yr if x <= cur) / len(yr) * 100), "lo": round(min(yr), 2), "hi": round(max(yr), 2),
+                                  "h": [round(x, 2) for x in yr]})
+            except Exception as exc:
+                failed.append(f"vol {sym} : {str(exc)[:60]}")
+    except Exception as exc:
+        failed.append(f"baromètre vol : {str(exc)[:80]}")
+
+    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "curves": cv, "spreads": spreads, "liq": liq, "cot": cot, "vol": vol}
+    return data, {"ok": bool(cv or liq or cot), "curves": list(cv), "liq": len(liq), "cot": len(cot), "vol": len(vol["fx"]), "failed": failed}

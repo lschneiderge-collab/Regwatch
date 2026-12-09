@@ -220,7 +220,7 @@ function exportCSV() {
 
 /* ---------- Agenda opérations ---------- */
 const MAJ = ['USD', 'EUR', 'CHF', 'GBP', 'JPY'];
-const EVL = {imm: '📌', qend: '📊', mend: '🗓', roll: '🔁', reg: '⚖️'};
+const EVL = {cb: '🏦', eco: '📈', imm: '📌', qend: '📊', mend: '🗓', roll: '🔁', reg: '⚖️'};
 function renderAgenda() {
   document.querySelectorAll('#cal-f button').forEach(b => b.classList.toggle('on', b.dataset.v === st.calF));
   const f = st.calF, today = new Date(); today.setHours(0, 0, 0, 0);
@@ -236,7 +236,7 @@ function renderAgenda() {
       return `<div class="cal${closed.some(e => e.major) ? ' hot' : ''}"><div class="cal-d"><b>${esc(dt.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))}</b><small>${n <= 0 ? "aujourd'hui" : n === 1 ? 'demain' : 'J+' + n}</small></div>
         <div class="cal-b">${closed.length ? `<div class="ccys">${closed.map(e => `<span class="ccy${e.major ? ' maj' : ''}${e.ndf ? ' ndf' : ''}" title="${esc((cal.places || {})[e.ccy] || '')} : ${esc(e.t)}">${esc(e.ccy)}</span>`).join('')}</div><small class="cal-n">Fermé : ${esc(names)}</small>` : ''}
         ${ndf.length ? `<small class="cal-w">Fixings NDF décalés possibles : ${esc(ndf.join(', '))}</small>` : ''}
-        ${other.map(e => `<p class="cal-e">${EVL[e.k] || '•'} ${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`).join('')}</div></div>`;
+        ${other.map(e => `<p class="cal-e">${EVL[e.k] || '•'} ${e.who ? `<b>${esc(e.who)}</b> ` : ''}${e.h ? `<span class="cal-h">${esc(e.h)}</span> ` : ''}${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`).join('')}</div></div>`;
     }).join('');
   const rows = regRows(), lab = Object.fromEntries(REG_ST), cnt = s => rows.filter(r => r.s === s).length;
   $('#reg-sum').textContent = `${rows.length} lignes · ${cnt('todo')} à analyser · ${cnt('wip')} en cours · ${cnt('ok')} conformes`;
@@ -308,6 +308,27 @@ function liqHTML() {
       <div class="rt-v"><b>${f(x.v, x.u)}</b><small>1S ${dv(x.w1, x.u)} · 1M ${dv(x.m1, x.u)}</small></div>
       <p class="why">${esc(x.why)}</p></div>`).join('')}</div>
     <p class="hint">Courbe sur un an. Sources : Fed de New York (opérations de pension), Yahoo (indices de volatilité, dollar, ETF high yield, différé).</p>`;
+}
+function volHTML() {
+  const V = macro?.vol;
+  if (!V || (!V.term?.length && !V.fx?.length)) return '';
+  const n2 = v => v == null ? '—' : v.toLocaleString('fr-CH', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+  let term = '';
+  if (V.term?.length) {
+    const r = V.ratio, back = r != null && r >= 1;
+    term = `<p class="grp">Structure par terme du VIX</p><div class="rt"><div class="rt-n">${V.term.map(t => `${esc(t.t)} <b>${n2(t.v)}</b>`).join(' · ')}
+      <small>${r == null ? '' : back ? 'Courbe inversée (VIX 1 mois ≥ 3 mois) : stress aigu, le marché paie cher la protection immédiate.' : 'Courbe normale (contango) : pas de panique à court terme.'}</small></div>
+      ${V.ratio_h ? `<svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(V.ratio_h, 64, 28)}" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>` : '<div></div>'}
+      <div class="rt-v"><b class="${back ? 'down' : 'up'}-t">${r == null ? '—' : r.toLocaleString('fr-CH', {maximumFractionDigits: 2})}</b><small>ratio 1M / 3M</small></div></div>`;
+  }
+  const fx = (V.fx || []).map(x => {
+    const tag = x.pct >= 90 ? '<em>Très agitée</em>' : x.pct <= 10 ? '<em class="calm">Très calme</em>' : '';
+    return `<div class="cot-r"><div class="cot-h"><b>${esc(x.c)}</b><span>${n2(x.v1m)} %</span><small>3M ${n2(x.v3m)} %</small>${tag}</div>
+      <div class="cot-bar vb" title="Rang sur un an"><i style="left:${x.pct}%"></i></div>
+      <div class="cot-f"><span>Rang sur 1 an : <b>${x.pct}</b>/100</span><span>min ${n2(x.lo)} · max ${n2(x.hi)}</span></div></div>`;
+  }).join('');
+  return term + (fx ? `<p class="grp">Volatilité réalisée des devises (20 jours, annualisée)</p><div class="cot">${fx}</div>` : '') +
+    `<p class="hint">Volatilité réalisée = amplitude effective des cours sur les 20 derniers jours (Yahoo, différé), pas la volatilité implicite des options, qui n'est pas disponible gratuitement. Le rang situe le niveau actuel sur un an : au-dessus de 90, marges, appels de marge et coût des couvertures risquent d'augmenter ; sous 10, la volatilité est bon marché, souvent avant un réveil brutal.</p>`;
 }
 function cotHTML() {
   const C = macro.cot || [];
@@ -450,7 +471,7 @@ function renderMarkets() {
   const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
   const mv = (lab, i) => i ? `<div class="mv"><div class="l">${lab}</div><div class="nm">${esc(i.n)}</div><div class="v ${cls(i[p])}-t">${esc(fmtPct(i[p]))}</div></div>` : '';
   const ups = ranked.filter(i => i[p] > 0).length;
-  $('#mk-movers').innerHTML = (ui.mCat === 'all' && ui.mZone === 'all' ? ratesHTML() : '') + `<p class="grp">Marchés (Yahoo, différé)</p><div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
+  $('#mk-movers').innerHTML = (ui.mCat === 'all' && ui.mZone === 'all' ? ratesHTML() : '') + (ui.mCat === 'vol' ? volHTML() : '') + `<p class="grp">Marchés (Yahoo, différé)</p><div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
     <div class="mv"><div class="l">En hausse</div><div class="v">${ups} / ${ranked.length}</div></div>
     <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(day(lastAt(list)))}</div></div></div>`;
   let out = '', last = '';

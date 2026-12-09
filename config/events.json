@@ -1,0 +1,508 @@
+{
+ "_note": "Dates officielles relevées le 9.12.2026 sur les sites de la Fed, de la BCE, de la BNS, de la Banque d'Angleterre, de la Banque du Japon et du BLS. Heures de Zurich (indicatives, décalage possible lors des changements d'heure US / Europe). À compléter chaque année (calendriers publiés en général en été ou à l'automne pour l'année suivante).",
+ "events": [
+  {
+   "d": "2026-12-09",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2026-12-10",
+   "k": "cb",
+   "ccy": "CHF",
+   "who": "BNS",
+   "h": "09:30",
+   "t": "Examen de la situation économique et monétaire de la BNS"
+  },
+  {
+   "d": "2026-12-10",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2026-12-17",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2026-12-17",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2026-12-18",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-01-08",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-01-13",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-01-22",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-01-27",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-02-04",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-02-04",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-02-05",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-02-11",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-03-05",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-03-10",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-03-17",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-03-18",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-03-18",
+   "k": "cb",
+   "ccy": "CHF",
+   "who": "BNS",
+   "h": "09:30",
+   "t": "Examen de la situation économique et monétaire de la BNS"
+  },
+  {
+   "d": "2027-03-18",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-03-18",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-04-02",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-04-13",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-04-28",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-04-28",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-04-29",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-04-29",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-05-07",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-05-12",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-06-04",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-06-09",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-06-10",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-06-10",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-06-11",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-06-17",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-06-24",
+   "k": "cb",
+   "ccy": "CHF",
+   "who": "BNS",
+   "h": "09:30",
+   "t": "Examen de la situation économique et monétaire de la BNS"
+  },
+  {
+   "d": "2027-07-02",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-07-14",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-07-22",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-07-22",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-07-28",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-07-29",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-08-06",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-08-11",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-09-03",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-09-09",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-09-14",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-09-15",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-09-16",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-09-22",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-09-23",
+   "k": "cb",
+   "ccy": "CHF",
+   "who": "BNS",
+   "h": "09:30",
+   "t": "Examen de la situation économique et monétaire de la BNS"
+  },
+  {
+   "d": "2027-10-08",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-10-14",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-10-27",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-10-28",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-10-29",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  },
+  {
+   "d": "2027-11-04",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-11-05",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-11-10",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-11-17",
+   "k": "cb",
+   "ccy": "USD",
+   "who": "Fed",
+   "h": "20:00",
+   "t": "Décision de la Fed (FOMC) et conférence de presse"
+  },
+  {
+   "d": "2027-12-03",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Emploi US (NFP)"
+  },
+  {
+   "d": "2027-12-10",
+   "k": "eco",
+   "ccy": "USD",
+   "h": "14:30",
+   "t": "Inflation US (CPI)"
+  },
+  {
+   "d": "2027-12-16",
+   "k": "cb",
+   "ccy": "EUR",
+   "who": "BCE",
+   "h": "14:15",
+   "t": "Décision de politique monétaire de la BCE, conférence 14:45"
+  },
+  {
+   "d": "2027-12-16",
+   "k": "cb",
+   "ccy": "CHF",
+   "who": "BNS",
+   "h": "09:30",
+   "t": "Examen de la situation économique et monétaire de la BNS"
+  },
+  {
+   "d": "2027-12-16",
+   "k": "cb",
+   "ccy": "GBP",
+   "who": "BoE",
+   "h": "13:00",
+   "t": "Décision de la Banque d'Angleterre (MPC)"
+  },
+  {
+   "d": "2027-12-17",
+   "k": "cb",
+   "ccy": "JPY",
+   "who": "BoJ",
+   "h": "≈ 04:00-05:00",
+   "t": "Décision de la Banque du Japon (heure non fixe)"
+  }
+ ]
+}
