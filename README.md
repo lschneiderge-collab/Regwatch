@@ -9,7 +9,7 @@ Application web installable sur iPhone (PWA), sans serveur et gratuite.
   - lit les flux RSS des régulateurs listés dans `config/sources.json` ;
   - classe chaque publication par mots-clés dans une catégorie (Prudentiel, LBC-FT, MiFID, Crypto, DORA, ESG…) ;
   - récupère les cours des instruments de `config/markets.json` (Yahoo Finance via yfinance) ;
-  - calcule le classement des fonds de `config/funds.json` : rendements sur 1 mois, depuis le 1er janvier, 1 an, puis 2, 3 et 5 ans annualisés ; volatilité, perte maximale et ratio rendement/risque sur 3 ans ; frais courants (TER) ;
+  - calcule le classement des fonds (Monde, États-Unis, Suisse) de `config/funds.json` : rendements sur 1 mois, depuis le 1er janvier, 1 an, puis 2, 3 et 5 ans annualisés ; volatilité, perte maximale et ratio rendement/risque sur 3 ans ; frais courants (TER) ;
   - écrit `docs/data/*.json`.
 - **GitHub Pages** publie le dossier `docs/` : c'est l'application.
 
@@ -37,18 +37,18 @@ En tête de la Veille, chaque dossier affiche un compte à rebours jusqu'à son 
 
 Jalons et liens modifiables dans `config/sources.json` → `dossiers`.
 
-## Analyse IA (optionnelle)
+## Analyse IA (gratuite)
 
-`scripts/ai.py` envoie les nouvelles publications à l'API Claude, par lots de 20. Pour chacune, il produit :
+`scripts/ai.py` envoie les nouvelles publications à **GitHub Models**, par lots de 15. Pour chacune, il produit :
 - un résumé en français ;
 - 1 à 3 catégories ;
-- une **priorité de 0 à 3** pour les activités suivies : change (FX), dérivés, repo et financement sur titres. Ces activités sont décrites dans `config/ai.json`, champ `focus`.
+- une **priorité de 0 à 3** pour les activités suivies : change (FX), dérivés, repo. Ces activités sont décrites dans `config/ai.json`, champ `focus`.
 
 Le filtre **Priorité** de la Veille affiche les publications notées 2 ou 3.
 
-- **Activation** : ajouter le secret `ANTHROPIC_API_KEY` dans Settings → Secrets and variables → Actions. Sans ce secret, le classement par mots-clés reste en place.
-- **Modèle et coût** : modèle, effort, taille des lots et plafond par collecte se règlent dans `config/ai.json`. Chaque publication n'est analysée qu'une fois.
-- **Suivi** : Réglages → Analyse IA indique le nombre de publications analysées et les erreurs éventuelles.
+- **Coût : aucun.** GitHub Models est inclus dans le compte GitHub et appelé avec le jeton automatique de GitHub Actions (permission `models: read`). Il n'y a aucune clé à créer.
+- **Limite** : GitHub plafonne le nombre de requêtes gratuites par jour. Au-delà, les publications restantes attendent la collecte suivante (Réglages → Analyse IA l'indique).
+- **Option payante** : `"provider": "anthropic"` dans `config/ai.json`, avec le secret `ANTHROPIC_API_KEY`.
 
 ## Limites connues
 

@@ -1,10 +1,12 @@
 {
-  "_note": "Symboles Yahoo Finance. Ajoute ou retire des lignes librement : zone = filtre d'activation, cat = catégorie affichée.",
+  "_note": "Symboles Yahoo Finance. Ajoute ou retire des lignes librement : zone = filtre d'activation, cat = catégorie affichée. Devises non livrables : cours au comptant (onshore) publiés par Yahoo ; les cotations NDF à terme ne sont pas disponibles gratuitement.",
   "categories": {
     "indices": "Indices actions",
     "banks": "Banques",
     "rates": "Taux",
-    "fx": "Devises",
+    "fx": "Devises majeures",
+    "fxx": "Croisements EUR / CHF",
+    "ndf": "Devises non livrables (NDF)",
     "commodities": "Matières premières",
     "crypto": "Crypto",
     "vol": "Volatilité"
@@ -207,16 +209,10 @@
       "zone": "EU"
     },
     {
-      "s": "EURCHF=X",
-      "n": "EUR/CHF",
+      "s": "JPY=X",
+      "n": "USD/JPY",
       "cat": "fx",
-      "zone": "CH"
-    },
-    {
-      "s": "USDCHF=X",
-      "n": "USD/CHF",
-      "cat": "fx",
-      "zone": "CH"
+      "zone": "ASIA"
     },
     {
       "s": "GBPUSD=X",
@@ -225,16 +221,226 @@
       "zone": "UK"
     },
     {
-      "s": "USDJPY=X",
-      "n": "USD/JPY",
+      "s": "CHF=X",
+      "n": "USD/CHF",
+      "cat": "fx",
+      "zone": "CH"
+    },
+    {
+      "s": "AUDUSD=X",
+      "n": "AUD/USD",
       "cat": "fx",
       "zone": "ASIA"
     },
     {
-      "s": "CNY=X",
-      "n": "USD/CNY",
+      "s": "NZDUSD=X",
+      "n": "NZD/USD",
       "cat": "fx",
       "zone": "ASIA"
+    },
+    {
+      "s": "CAD=X",
+      "n": "USD/CAD",
+      "cat": "fx",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "SEK=X",
+      "n": "USD/SEK",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "NOK=X",
+      "n": "USD/NOK",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "DKK=X",
+      "n": "USD/DKK",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "PLN=X",
+      "n": "USD/PLN",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "CZK=X",
+      "n": "USD/CZK",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "HUF=X",
+      "n": "USD/HUF",
+      "cat": "fx",
+      "zone": "EU"
+    },
+    {
+      "s": "CNH=X",
+      "n": "USD/CNH (offshore)",
+      "cat": "fx",
+      "zone": "ASIA"
+    },
+    {
+      "s": "HKD=X",
+      "n": "USD/HKD",
+      "cat": "fx",
+      "zone": "ASIA"
+    },
+    {
+      "s": "SGD=X",
+      "n": "USD/SGD",
+      "cat": "fx",
+      "zone": "ASIA"
+    },
+    {
+      "s": "MXN=X",
+      "n": "USD/MXN",
+      "cat": "fx",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "ZAR=X",
+      "n": "USD/ZAR",
+      "cat": "fx",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "TRY=X",
+      "n": "USD/TRY",
+      "cat": "fx",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "ILS=X",
+      "n": "USD/ILS",
+      "cat": "fx",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "EURCHF=X",
+      "n": "EUR/CHF",
+      "cat": "fxx",
+      "zone": "CH"
+    },
+    {
+      "s": "EURGBP=X",
+      "n": "EUR/GBP",
+      "cat": "fxx",
+      "zone": "EU"
+    },
+    {
+      "s": "EURJPY=X",
+      "n": "EUR/JPY",
+      "cat": "fxx",
+      "zone": "EU"
+    },
+    {
+      "s": "GBPCHF=X",
+      "n": "GBP/CHF",
+      "cat": "fxx",
+      "zone": "CH"
+    },
+    {
+      "s": "CNY=X",
+      "n": "USD/CNY (onshore)",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "INR=X",
+      "n": "USD/INR",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "KRW=X",
+      "n": "USD/KRW",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "TWD=X",
+      "n": "USD/TWD",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "IDR=X",
+      "n": "USD/IDR",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "PHP=X",
+      "n": "USD/PHP",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "MYR=X",
+      "n": "USD/MYR",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "VND=X",
+      "n": "USD/VND",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "BRL=X",
+      "n": "USD/BRL",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "CLP=X",
+      "n": "USD/CLP",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "COP=X",
+      "n": "USD/COP",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "PEN=X",
+      "n": "USD/PEN",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "ARS=X",
+      "n": "USD/ARS",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "KZT=X",
+      "n": "USD/KZT",
+      "cat": "ndf",
+      "zone": "ASIA"
+    },
+    {
+      "s": "EGP=X",
+      "n": "USD/EGP",
+      "cat": "ndf",
+      "zone": "GLOBAL"
+    },
+    {
+      "s": "NGN=X",
+      "n": "USD/NGN",
+      "cat": "ndf",
+      "zone": "GLOBAL"
     },
     {
       "s": "DX-Y.NYB",

@@ -1,9 +1,12 @@
 {
-  "_note": "Analyse IA des publications (résumé en français, catégories, priorité). Active seulement si le secret GitHub ANTHROPIC_API_KEY existe ; sinon le classement par mots-clés reste en place.",
-  "model": "claude-opus-5-5",
+  "_note": "Analyse IA des publications. provider = github-models : gratuit, aucune clé, limité en nombre de requêtes par jour (le reste attend la collecte suivante). github_models : modèles essayés dans l'ordre. provider = anthropic : API Claude, payante à l'usage, nécessite le secret ANTHROPIC_API_KEY.",
+  "provider": "github-models",
+  "github_models": ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"],
+  "anthropic_model": "claude-opus-5-5",
   "effort": "low",
-  "batch_size": 20,
-  "max_items_per_run": 80,
+  "batch_size": 15,
+  "max_items_per_run": 60,
+  "pause_seconds": 5,
   "backlog_days": 30,
   "focus": "Activités de change (FX : spot, forwards, swaps de change, NDF, FX Global Code, risque de règlement / CLS), produits dérivés (OTC et listés : EMIR et EMIR 3, Dodd-Frank, compensation centrale, marges des dérivés non compensés, reporting, ISDA, CCP, Bâle CVA/SA-CCR) et repo / financement sur titres (pensions livrées, SFTR, collatéral, haircuts, triparty, compensation des Treasuries US, marchés monétaires)."
 }

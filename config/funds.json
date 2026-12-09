@@ -1,71 +1,352 @@
 {
-  "_note": "Univers de fonds classé par l'app. s = symbole Yahoo Finance ; ter = frais courants annuels en % saisis depuis la fiche de l'émetteur (null = repris de Yahoo si disponible) ; dom = UCITS (distribuable en Europe/Suisse) ou US (en général non accessible aux particuliers européens/suisses : pas de document clé PRIIPs) ; cur = devise de cotation, dans laquelle les rendements sont calculés.",
+  "_note": "Univers de fonds classé par l'app : Monde, États-Unis, Suisse. s = symbole Yahoo Finance ; ter = frais courants en % saisis depuis la fiche de l'émetteur (null = repris de Yahoo si disponible) ; dom = UCITS (fonds européen distribuable en Suisse/UE), CH (fonds de droit suisse) ou US (en général non accessible aux particuliers européens/suisses) ; cur = devise de cotation, dans laquelle les rendements sont calculés. Les cotations .SW (SIX) donnent des rendements en CHF.",
   "categories": {
     "world": "Actions monde",
-    "us": "Actions US",
-    "europe": "Actions Europe & Suisse",
-    "em": "Marchés émergents",
-    "theme": "Thématiques & secteurs",
-    "income": "Dividendes",
-    "bonds": "Obligations",
-    "multi": "Mixtes / multi-actifs",
-    "gold": "Or",
-    "active": "Fonds actifs (US)"
+    "us": "États-Unis",
+    "ch": "Suisse"
   },
   "funds": [
-    {"s": "EUNL.DE", "n": "iShares Core MSCI World", "cat": "world", "dom": "UCITS", "cur": "EUR", "ter": 0.20, "type": "ETF"},
-    {"s": "VWCE.DE", "n": "Vanguard FTSE All-World (Acc)", "cat": "world", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "XDWD.DE", "n": "Xtrackers MSCI World 1C", "cat": "world", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "SPYI.DE", "n": "SPDR MSCI ACWI IMI", "cat": "world", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "IUSN.DE", "n": "iShares MSCI World Small Cap", "cat": "world", "dom": "UCITS", "cur": "EUR", "ter": 0.35, "type": "ETF"},
-    {"s": "VT", "n": "Vanguard Total World Stock", "cat": "world", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-
-    {"s": "SXR8.DE", "n": "iShares Core S&P 500", "cat": "us", "dom": "UCITS", "cur": "EUR", "ter": 0.07, "type": "ETF"},
-    {"s": "SPYL.DE", "n": "SPDR S&P 500", "cat": "us", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "EQQQ.DE", "n": "Invesco EQQQ Nasdaq-100", "cat": "us", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "ZPRV.DE", "n": "SPDR MSCI USA Small Cap Value", "cat": "us", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "VOO", "n": "Vanguard S&P 500", "cat": "us", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-    {"s": "VTI", "n": "Vanguard Total Stock Market", "cat": "us", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-    {"s": "QQQ", "n": "Invesco QQQ", "cat": "us", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-
-    {"s": "EUNK.DE", "n": "iShares Core MSCI Europe", "cat": "europe", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "MEUD.PA", "n": "Amundi Stoxx Europe 600", "cat": "europe", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "EXW1.DE", "n": "iShares Euro Stoxx 50", "cat": "europe", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "CHSPI.SW", "n": "iShares Core SPI (CH)", "cat": "europe", "dom": "UCITS", "cur": "CHF", "ter": null, "type": "ETF"},
-    {"s": "CSSMI.SW", "n": "iShares SMI (CH)", "cat": "europe", "dom": "UCITS", "cur": "CHF", "ter": null, "type": "ETF"},
-
-    {"s": "IS3N.DE", "n": "iShares Core MSCI EM IMI", "cat": "em", "dom": "UCITS", "cur": "EUR", "ter": 0.18, "type": "ETF"},
-    {"s": "VFEM.DE", "n": "Vanguard FTSE Emerging Markets", "cat": "em", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "VWO", "n": "Vanguard FTSE Emerging Markets", "cat": "em", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-
-    {"s": "VVSM.DE", "n": "VanEck Semiconductor", "cat": "theme", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "XAIX.DE", "n": "Xtrackers AI & Big Data", "cat": "theme", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "IQQH.DE", "n": "iShares Global Clean Energy", "cat": "theme", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "QDVE.DE", "n": "iShares S&P 500 Info Tech", "cat": "theme", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "EXV1.DE", "n": "iShares Stoxx Europe 600 Banks", "cat": "theme", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-
-    {"s": "VHYL.AS", "n": "Vanguard FTSE All-World High Dividend", "cat": "income", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "ISPA.DE", "n": "iShares Stoxx Global Select Dividend 100", "cat": "income", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "SCHD", "n": "Schwab US Dividend Equity", "cat": "income", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-
-    {"s": "VAGF.DE", "n": "Vanguard Global Aggregate Bond (EUR hedged)", "cat": "bonds", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "EUN5.DE", "n": "iShares Core € Corp Bond", "cat": "bonds", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "IBCI.DE", "n": "iShares € Inflation Linked Govt Bond", "cat": "bonds", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "BND", "n": "Vanguard Total Bond Market", "cat": "bonds", "dom": "US", "cur": "USD", "ter": null, "type": "ETF"},
-    {"s": "PIMIX", "n": "PIMCO Income (Instl)", "cat": "bonds", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-
-    {"s": "V80A.DE", "n": "Vanguard LifeStrategy 80% Equity", "cat": "multi", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "V60A.DE", "n": "Vanguard LifeStrategy 60% Equity", "cat": "multi", "dom": "UCITS", "cur": "EUR", "ter": null, "type": "ETF"},
-    {"s": "VBIAX", "n": "Vanguard Balanced Index (Admiral)", "cat": "multi", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-
-    {"s": "SGLN.L", "n": "iShares Physical Gold (ETC)", "cat": "gold", "dom": "UCITS", "cur": "GBP", "ter": null, "type": "ETC"},
-    {"s": "GLD", "n": "SPDR Gold Shares", "cat": "gold", "dom": "US", "cur": "USD", "ter": null, "type": "ETC"},
-
-    {"s": "FCNTX", "n": "Fidelity Contrafund", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-    {"s": "AGTHX", "n": "American Funds Growth Fund of America", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-    {"s": "PRGFX", "n": "T. Rowe Price Growth Stock", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-    {"s": "DODGX", "n": "Dodge & Cox Stock", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-    {"s": "FBGRX", "n": "Fidelity Blue Chip Growth", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"},
-    {"s": "VWUSX", "n": "Vanguard US Growth", "cat": "active", "dom": "US", "cur": "USD", "ter": null, "type": "Fonds"}
+    {
+      "s": "EUNL.DE",
+      "n": "iShares Core MSCI World",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": 0.2,
+      "type": "ETF"
+    },
+    {
+      "s": "VWCE.DE",
+      "n": "Vanguard FTSE All-World (Acc)",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "XDWD.DE",
+      "n": "Xtrackers MSCI World 1C",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "SPYI.DE",
+      "n": "SPDR MSCI ACWI IMI",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "IUSN.DE",
+      "n": "iShares MSCI World Small Cap",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": 0.35,
+      "type": "ETF"
+    },
+    {
+      "s": "SWDA.SW",
+      "n": "iShares Core MSCI World (SIX)",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "VWRL.SW",
+      "n": "Vanguard FTSE All-World (SIX)",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "IWDC.SW",
+      "n": "iShares MSCI World CHF Hedged",
+      "cat": "world",
+      "dom": "UCITS",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "VT",
+      "n": "Vanguard Total World Stock",
+      "cat": "world",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "URTH",
+      "n": "iShares MSCI World",
+      "cat": "world",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "ACWI",
+      "n": "iShares MSCI ACWI",
+      "cat": "world",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "SXR8.DE",
+      "n": "iShares Core S&P 500",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": 0.07,
+      "type": "ETF"
+    },
+    {
+      "s": "SPYL.DE",
+      "n": "SPDR S&P 500",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSSPX.SW",
+      "n": "iShares Core S&P 500 (SIX)",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "EQQQ.DE",
+      "n": "Invesco EQQQ Nasdaq-100",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSNDX.SW",
+      "n": "iShares Nasdaq 100 (SIX)",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "ZPRV.DE",
+      "n": "SPDR MSCI USA Small Cap Value",
+      "cat": "us",
+      "dom": "UCITS",
+      "cur": "EUR",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "VOO",
+      "n": "Vanguard S&P 500",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "VTI",
+      "n": "Vanguard Total Stock Market",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "QQQ",
+      "n": "Invesco QQQ",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "RSP",
+      "n": "Invesco S&P 500 Equal Weight",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "IWM",
+      "n": "iShares Russell 2000",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "SCHD",
+      "n": "Schwab US Dividend Equity",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "BND",
+      "n": "Vanguard Total Bond Market",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "FCNTX",
+      "n": "Fidelity Contrafund",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "Fonds"
+    },
+    {
+      "s": "AGTHX",
+      "n": "American Funds Growth Fund of America",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "Fonds"
+    },
+    {
+      "s": "PRGFX",
+      "n": "T. Rowe Price Growth Stock",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "Fonds"
+    },
+    {
+      "s": "DODGX",
+      "n": "Dodge & Cox Stock",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "Fonds"
+    },
+    {
+      "s": "FBGRX",
+      "n": "Fidelity Blue Chip Growth",
+      "cat": "us",
+      "dom": "US",
+      "cur": "USD",
+      "ter": null,
+      "type": "Fonds"
+    },
+    {
+      "s": "CHSPI.SW",
+      "n": "iShares Core SPI",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSSMI.SW",
+      "n": "iShares SMI",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSSMIM.SW",
+      "n": "iShares SMIM (moyennes capitalisations)",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CHDVD.SW",
+      "n": "iShares Swiss Dividend",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "SPICHA.SW",
+      "n": "UBS ETF SPI",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "SRECHA.SW",
+      "n": "UBS ETF SXI Real Estate Funds",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSBGC3.SW",
+      "n": "iShares Swiss Domestic Govt Bond 3-7",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "CSBGC7.SW",
+      "n": "iShares Swiss Domestic Govt Bond 7-15",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF"
+    },
+    {
+      "s": "ZGLD.SW",
+      "n": "ZKB Gold ETF",
+      "cat": "ch",
+      "dom": "CH",
+      "cur": "CHF",
+      "ter": null,
+      "type": "ETF (or)"
+    }
   ]
 }

@@ -214,11 +214,13 @@ const SORTS = [['rr3', 'Rendement/risque 3A'], ['m1', '1 mois'], ['ytd', 'YTD'],
 const sortLabel = k => (SORTS.find(x => x[0] === k) || [, k])[1];
 const terCls = t => t == null ? '' : t <= 0.15 ? 'lo' : t >= 0.5 ? 'hi' : '';
 const fmtTer = t => t == null ? 'TER n.d.' : 'TER ' + t.toLocaleString('fr-CH', {maximumFractionDigits: 2}) + ' %';
+// « Accessibles CH/UE » = fonds UCITS et fonds de droit suisse ; « Fonds US » = fonds américains.
+const domOk = f => st.fDom === 'all' || (st.fDom === 'US' ? f.dom === 'US' : f.dom !== 'US');
 function fundsFiltered() {
-  return funds.items.filter(f => (st.fDom === 'all' || f.dom === st.fDom) && (ui.fCat === 'all' || f.cat === ui.fCat));
+  return funds.items.filter(f => domOk(f) && (ui.fCat === 'all' || f.cat === ui.fCat));
 }
 function renderFunds() {
-  const inDom = funds.items.filter(f => st.fDom === 'all' || f.dom === st.fDom);
+  const inDom = funds.items.filter(domOk);
   chips('#fd-cats', [['all', 'Toutes catégories', inDom.length],
     ...Object.entries(funds.categories).map(([c, l]) => [c, l, inDom.filter(f => f.cat === c).length]).filter(c => c[2])], ui.fCat, 'fcat');
   document.querySelectorAll('#fd-dom button').forEach(b => b.classList.toggle('on', b.dataset.v === st.fDom));
@@ -281,7 +283,7 @@ function renderSettings() {
     const ok = status.feeds.filter(f => f.ok).length, m = status.markets || {};
     const ai = status.ai || {};
     $('#ai-status').textContent = ai.active
-      ? `Active (${ai.model}) · ${ai.done} publications analysées au dernier passage · ${ai.pending} en attente${ai.errors && ai.errors.length ? ' · erreurs : ' + ai.errors.join(' ; ') : ''}`
+      ? `Active (${ai.model}) · ${ai.done} publications analysées au dernier passage · ${ai.pending} en attente${ai.stopped ? ' · ' + ai.stopped : ''}${ai.errors && ai.errors.length ? ' · erreurs : ' + ai.errors.join(' ; ') : ''}`
       : `Inactive : ${ai.reason || 'pas encore lancée'}. Le classement par mots-clés est utilisé.`;
     $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · fonds : ${status.funds?.ok ? status.funds.n : 'erreur'} · vérifié ${rel(status.updated)}`;
     $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
