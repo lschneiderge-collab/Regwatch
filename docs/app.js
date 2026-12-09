@@ -309,7 +309,8 @@ function mapData(kind, p) {
     const sec = {};
     for (const c of ix.items.slice(0, ix.id === 'sp500' ? 150 : 120)) (sec[c.sec] ||= []).push({k: c.s, w: c.mc, l: c.s.replace(/\.(SW|DE|PA|L|HK|AS|MI|MC|BR|HE|IR)$/, ''), v: c[p], sub: c.n,
       info: [['Société', c.n], ['Symbole', c.s], ['Secteur', c.sec], ['Cours', fmtNum(c.p) + (ix.cur === 'GBP' ? ' GBp' : ' ' + (ix.cur || ''))], ['Capitalisation', fmtCap(c.mc) + ' ' + (ix.cur || '')], ['1J', fmtPct(c.d1)], ['1S', fmtPct(c.w1)], ['1M', fmtPct(c.m1)], ['YTD', fmtPct(c.ytd)], ['1A', fmtPct(c.y1)], ['Cours du', day(c.at)]]});
-    return Object.entries(sec).map(([g, items]) => ({g, items}));
+    const SH = {'Consommation cyclique': 'Conso. cyclique', 'Consommation de base': 'Conso. de base', 'Services publics': 'Serv. publics', 'Commerce et industrie': 'Commerce & industrie'};
+    return Object.entries(sec).map(([g, items]) => ({g: SH[g] || g, items}));
   }
   const groups = {};
   for (const i of markets.items) if (i.cat === 'indices' && i.mw) (groups[i.rg] ||= []).push(i);

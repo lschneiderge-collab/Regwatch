@@ -257,7 +257,7 @@ body.compact .item .act{display:none}
 /* --- cartes thermiques --- */
 .tm-box{position:relative;margin:10px auto 8px;border-radius:12px;overflow:hidden;background:#1d2125}
 .tm-g{position:absolute;box-sizing:border-box;border:1px solid #1d2125;pointer-events:none}
-.tm-g span{position:absolute;left:5px;top:0;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#cfd6dc}
+.tm-g span{position:absolute;left:5px;right:4px;top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#cfd6dc}
 .tm{position:absolute;box-sizing:border-box;border:1px solid #1d2125;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:2px;line-height:1.1;text-align:center}
 .tm b{font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm small{font-size:.72em;font-weight:600;opacity:.95}

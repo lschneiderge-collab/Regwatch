@@ -339,8 +339,8 @@ SECT_KW = [  # regroupement en grands secteurs quand la classification source es
     ("Communication", ("telecom", "media", "communication", "publishing", "broadcast")),
     ("Matériaux", ("mining", "metal", "chemical", "material", "paper", "steel", "precious")),
     ("Consommation de base", ("food", "beverage", "tobacco", "personal", "household", "staples", "defensive", "drug retail", "grocer")),
-    ("Consommation cyclique", ("travel", "leisure", "auto", "apparel", "luxury", "cyclical", "consumer services", "homebuild", "retail", "house")),
-    ("Industrie", ("industrial", "aerospace", "defense", "construction", "transport", "engineering", "support services", "machinery", "airline")),
+    ("Consommation cyclique", ("travel", "leisure", "auto", "apparel", "luxury", "cyclical", "consumer services", "homebuild", "retail", "house", "e-commerce", "apparel")),
+    ("Industrie", ("industrial", "aerospace", "defense", "construction", "transport", "engineering", "support services", "machinery", "airline", "logistic")),
     ("Finance", ("investment", "financial", "asset", "brokerage", "exchange", "finance", "closed end")),
 ]
 
