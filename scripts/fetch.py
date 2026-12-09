@@ -334,9 +334,30 @@ def main() -> int:
         funds = update_funds()
     except Exception as exc:
         funds = {"ok": False, "err": str(exc)[:160]}
+    import ops
+    try:
+        cal = ops.calendar(load(CONFIG / "sources.json", {}).get("dossiers", []))
+        save(OUT / "calendar.json", cal)
+        cal_status = {"ok": True, "n": len(cal["days"]), "errors": cal["errors"]}
+    except Exception as exc:
+        cal, cal_status = {}, {"ok": False, "err": str(exc)[:160]}
+    try:
+        rt, rates_status = ops.rates()
+        if rt["items"] or rt["fx"]:
+            save(OUT / "rates.json", rt)
+    except Exception as exc:
+        rt, rates_status = {}, {"ok": False, "err": str(exc)[:160]}
+    try:
+        state = load(OUT / "notify_state.json", {})
+        state, notify_status = ops.notify(load(OUT / "news.json", {}).get("items", []), cal, rt, state)
+        save(OUT / "notify_state.json", state)
+    except Exception as exc:
+        notify_status = {"active": False, "reason": f"erreur : {str(exc)[:140]}"}
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
                                "feeds": feeds, "markets": markets, "funds": funds,
-                               "ai": ai_status})
+                               "ai": ai_status, "calendar": cal_status, "rates": rates_status,
+                               "notify": notify_status})
+    print(f"Calendrier: {cal_status} · Taux: {rates_status} · Alertes: {notify_status}")
     ok = sum(f["ok"] for f in feeds)
     print(f"Flux: {ok}/{len(feeds)} OK · Marchés: {markets} · Fonds: {funds}")
     print(f"IA: {ai_status}")

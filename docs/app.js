@@ -6,13 +6,13 @@ const KEY = 'regwatch.v1';
 const PAGE = 40;
 
 /* ---------- état persistant (localStorage, tolérant aux erreurs) ---------- */
-const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false};
+const defaults = {zones: null, hiddenCats: [], read: {}, saved: {}, lastSeen: null, period: 'd1', mode: 'all', tab: 'news', fSort: 'rr3', fDom: 'UCITS', compact: false, autoSeen0: false, reg: {}, regNews: {}, calF: 'major'};
 let st;
 try { st = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { st = {...defaults}; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 const ui = {nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
-let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null;
+let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []};
 
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
@@ -25,7 +25,9 @@ async function getJSON(name) {
 }
 async function load() {
   $('#refresh').classList.add('spin');
-  const [n, m, s, f] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds')]);
+  const [n, m, s, f, c, r] = await Promise.allSettled([getJSON('news'), getJSON('markets'), getJSON('status'), getJSON('funds'), getJSON('calendar'), getJSON('rates')]);
+  if (c.status === 'fulfilled') cal = c.value;
+  if (r.status === 'fulfilled') rates = r.value;
   if (f.status === 'fulfilled') funds = f.value;
   if (n.status === 'fulfilled') news = n.value;
   if (m.status === 'fulfilled') markets = m.value;
@@ -90,6 +92,14 @@ function newsFiltered(ignoreCat) {
     (st.mode === 'all' || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
     (!q || (i.t + ' ' + i.s + ' ' + (i.ai ? i.ai.s : '') + ' ' + i.sn).toLowerCase().includes(q)));
 }
+const PROC = {confirmation: 'Confirmation', reporting: 'Reporting', marges: 'Marges', reglement: 'Règlement', collateral: 'Collatéral', valorisation: 'Valorisation', liquidite: 'Liquidité', kyc: 'KYC / LBC'};
+const fmtDay = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-CH', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+const actHTML = i => {
+  const a = i.ai || {};
+  if (!a.a && !(a.pr || []).length && !a.e) return '';
+  const inReg = st.regNews[i.id];
+  return `<div class="act">${a.a ? `<p>→ ${esc(a.a)}</p>` : ''}<div class="act-t">${a.p >= 2 ? `<button class="regbtn${inReg ? ' on' : ''}" data-regnews="${esc(i.id)}">${inReg ? '✓ Au registre' : '+ Registre'}</button>` : ''}${a.e ? `<span class="eff">Effet : ${esc(fmtDay(a.e))}</span>` : ''}${(a.pr || []).map(p => `<span class="proc">${esc(PROC[p] || p)}</span>`).join('')}</div></div>`;
+};
 const prioOf = i => i.ai ? i.ai.p : (i.c.some(c => FOCUS.includes(c)) ? 2 : 1);
 function itemHTML(i) {
   const read = st.read[i.id], saved = st.saved[i.id];
@@ -98,6 +108,7 @@ function itemHTML(i) {
     <p class="it-t">${esc(i.t)}</p>
     ${i.ai && i.ai.p >= 2 ? `<p class="prio p${i.ai.p}">${i.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${i.ai.w ? ' · ' + esc(i.ai.w) : ''}</p>` : ''}
     ${i.ai ? `<p class="it-s ai">${esc(i.ai.s)}</p>` : i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}
+    ${actHTML(i)}
     <div class="tags">${i.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div>
     <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button>
     ${read ? '' : `<button class="seen" data-seen="${esc(i.id)}" aria-label="Marquer comme vu">✓</button>`}</a></div>`;
@@ -123,6 +134,8 @@ function renderNews() {
   const list = newsFiltered(false);
   const unread = list.filter(i => !st.read[i.id]).length;
   document.body.classList.toggle('compact', !!st.compact);
+  const bad = status ? status.feeds.filter(f => !f.ok) : [];
+  $('#src-health').innerHTML = bad.length ? `<button class="health" data-tab="settings">⚠ ${bad.length} source${bad.length > 1 ? 's' : ''} en échec : ${esc(bad.slice(0, 3).map(f => f.name).join(', '))}${bad.length > 3 ? '…' : ''}</button>` : '';
   $('#news-tools').innerHTML = `<button class="tool main" id="triage-open"${unread ? '' : ' disabled'}>⚡ Tri rapide<span class="n">${unread}</span></button>
     <button class="tool${st.compact ? ' on' : ''}" id="compact">${st.compact ? '☰ Détaillé' : '≡ Compact'}</button>`;
   $('#news-list').innerHTML = !news.items.length
@@ -155,7 +168,7 @@ function renderDossier() {
     const d = open, nx = nextStep(d);
     box.innerHTML = `<div class="dos"><div class="dos-h"><div><h3>${esc(d.title)}</h3><p>${esc(d.summary)}</p></div>
       <div class="cd">${esc(nx.cd)}<small>${nx.m ? esc(fmtMilestone(nx.m.d)) : ''}</small></div></div>
-      <ul class="tl">${d.milestones.map((m, k) => `<li class="${nx.idx < 0 || k < nx.idx ? 'past' : k === nx.idx ? 'next' : ''}"><b>${esc(fmtMilestone(m.d))}</b><span>${esc(m.t)}</span></li>`).join('')}</ul>
+      <ul class="tl">${d.milestones.map((m, k) => `<li class="${nx.idx < 0 || k < nx.idx ? 'past' : k === nx.idx ? 'next' : ''}"><b>${esc(fmtMilestone(m.d))}</b><span>${esc(m.t)}</span>${regCtl(regKey(d, m))}</li>`).join('')}</ul>
       <div class="dos-a"><button data-ncat="all">Fermer le dossier</button>${d.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)}</a>`).join('')}</div>
       ${d.verify ? `<p class="warn">${esc(d.verify)}</p>` : ''}</div>`;
     return;
@@ -167,6 +180,82 @@ function renderDossier() {
       <small>${nx.m ? 'Prochain jalon : ' + esc(fmtMilestone(nx.m.d)) + ' · ' + esc(nx.m.t) : 'Tous les jalons sont passés'}</small>
       <small>${n} article${n > 1 ? 's' : ''}</small></span><span class="cd">${esc(nx.cd)}</span></button>`;
   }).join('')}</div>`;
+}
+
+/* ---------- Registre réglementaire (local à l'appareil, exportable) ---------- */
+const REG_ST = [['todo', 'À analyser'], ['wip', 'En cours'], ['ok', 'Conforme'], ['na', 'Sans objet']];
+const regKey = (d, m) => `${d.id}|${m.d}|${m.t.slice(0, 40)}`;
+const regCtl = key => {
+  const r = st.reg[key] || {};
+  return `<span class="regctl"><select data-regst="${esc(key)}">${REG_ST.map(([v, l]) => `<option value="${v}"${(r.s || 'todo') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="regnote" data-regnote="${esc(key)}">${r.n ? '📝 ' + esc(r.n.slice(0, 40)) : '+ note'}</button></span>`;
+};
+function regRows() {
+  const rows = [];
+  for (const d of news.dossiers || []) for (const m of d.milestones) {
+    const k = regKey(d, m), r = st.reg[k] || {};
+    rows.push({k, src: d.title, date: m.d, t: m.t, s: r.s || 'todo', n: r.n || '', proc: '', url: ''});
+  }
+  for (const [id, it] of Object.entries(st.regNews)) {
+    const r = st.reg['n|' + id] || {};
+    rows.push({k: 'n|' + id, src: 'Veille · ' + it.sn, date: it.e || it.d.slice(0, 10), t: it.a ? `${it.t} → ${it.a}` : it.t,
+      s: r.s || 'todo', n: r.n || '', proc: (it.pr || []).map(p => PROC[p] || p).join(', '), url: it.u, news: true, id});
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+}
+function exportCSV() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lab = Object.fromEntries(REG_ST);
+  const lines = [['Date', 'Source', 'Obligation / jalon', 'Processus', 'Statut', 'Commentaire', 'Lien'].map(q).join(';')]
+    .concat(regRows().map(r => [r.date, r.src, r.t, r.proc, lab[r.s], r.n, r.url].map(q).join(';')));
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const name = `registre-reglementaire-${new Date().toISOString().slice(0, 10)}.csv`;
+  const file = new File([blob], name, {type: 'text/csv'});
+  if (navigator.canShare && navigator.canShare({files: [file]})) { navigator.share({files: [file], title: 'Registre réglementaire'}).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+}
+
+/* ---------- Agenda opérations ---------- */
+const MAJ = ['USD', 'EUR', 'CHF', 'GBP', 'JPY'];
+const EVL = {imm: '📌', qend: '📊', mend: '🗓', roll: '🔁', reg: '⚖️'};
+function renderAgenda() {
+  document.querySelectorAll('#cal-f button').forEach(b => b.classList.toggle('on', b.dataset.v === st.calF));
+  const f = st.calF, today = new Date(); today.setHours(0, 0, 0, 0);
+  const keep = e => e.k !== 'closed' ? f !== 'ndf' : f === 'all' || (f === 'major' ? e.major : f === 'ndf' ? e.ndf : false);
+  const days = (cal.days || []).map(d => ({...d, ev: d.ev.filter(e => f === 'deadl' ? e.k !== 'closed' && e.k !== 'mend' : keep(e))})).filter(d => d.ev.length);
+  $('#cal-list').innerHTML = !cal.days?.length ? '<p class="empty">Calendrier disponible après la prochaine collecte.</p>'
+    : !days.length ? '<p class="empty">Rien sur 60 jours pour ce filtre.</p>'
+    : days.map(d => {
+      const dt = new Date(d.d + 'T12:00:00'), n = Math.round((dt - today) / 864e5 - .5);
+      const closed = d.ev.filter(e => e.k === 'closed'), other = d.ev.filter(e => e.k !== 'closed');
+      const ndf = closed.filter(e => e.ndf).map(e => e.ccy);
+      const names = [...new Set(closed.map(e => e.t))].slice(0, 3).join(' · ');
+      return `<div class="cal${closed.some(e => e.major) ? ' hot' : ''}"><div class="cal-d"><b>${esc(dt.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))}</b><small>${n <= 0 ? "aujourd'hui" : n === 1 ? 'demain' : 'J+' + n}</small></div>
+        <div class="cal-b">${closed.length ? `<div class="ccys">${closed.map(e => `<span class="ccy${e.major ? ' maj' : ''}${e.ndf ? ' ndf' : ''}" title="${esc((cal.places || {})[e.ccy] || '')} : ${esc(e.t)}">${esc(e.ccy)}</span>`).join('')}</div><small class="cal-n">Fermé : ${esc(names)}</small>` : ''}
+        ${ndf.length ? `<small class="cal-w">Fixings NDF décalés possibles : ${esc(ndf.join(', '))}</small>` : ''}
+        ${other.map(e => `<p class="cal-e">${EVL[e.k] || '•'} ${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`).join('')}</div></div>`;
+    }).join('');
+  const rows = regRows(), lab = Object.fromEntries(REG_ST), cnt = s => rows.filter(r => r.s === s).length;
+  $('#reg-sum').textContent = `${rows.length} lignes · ${cnt('todo')} à analyser · ${cnt('wip')} en cours · ${cnt('ok')} conformes`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  $('#reg-list').innerHTML = rows.filter(r => st.regAll || r.s === 'wip' || r.news && r.s !== 'ok' && r.s !== 'na' || r.s === 'todo' && r.date >= todayIso.slice(0, r.date.length))
+    .map(r => `<div class="reg st-${r.s}"><div class="reg-h"><b>${esc(r.date.length === 10 ? fmtDay(r.date) : fmtMilestone(r.date))}</b><small>${esc(r.src)}</small>
+      ${r.news ? `<button class="reg-x" data-regnews="${esc(r.id)}" aria-label="Retirer du registre">✕</button>` : ''}</div>
+      <p>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.t)}</a>` : esc(r.t)}</p>
+      ${r.proc ? `<small>${esc(r.proc)}</small>` : ''}${regCtl(r.k)}</div>`).join('') || '<p class="empty">Aucune ligne ouverte.</p>';
+  $('#reg-all').textContent = st.regAll ? 'Masquer clos et passés' : 'Tout afficher';
+}
+
+/* ---------- Taux officiels (Marchés) ---------- */
+function ratesHTML() {
+  if (!rates.items?.length && !rates.fx?.length) return '';
+  const bp = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toLocaleString('fr-CH', {maximumFractionDigits: 1}) + ' pb';
+  return `<p class="grp">Taux de référence officiels</p><div class="rates">${rates.items.map(r => `<div class="rt">
+      <div class="rt-n">${esc(r.n)}<small>au ${esc(day(r.at))}</small></div>
+      <svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(r.h, 64, 28)}" fill="none" stroke="var(--muted)" stroke-width="1.6"/></svg>
+      <div class="rt-v"><b>${r.v.toLocaleString('fr-CH', {minimumFractionDigits: 3, maximumFractionDigits: 3})} %</b><small><span class="${cls(r.d1)}-t">${bp(r.d1)}</span> · 1M ${bp(r.m1)}</small></div></div>`).join('')}</div>
+    ${rates.fx?.length ? `<p class="grp">Cours de référence BCE (1 EUR =)<small> au ${esc(day(rates.fx[0].at))}, publiés vers 16 h</small></p><div class="fxref">${rates.fx.map(x => `<div><span>${esc(x.c)}</span><b>${x.v.toLocaleString('fr-CH', {maximumFractionDigits: 4})}</b><small class="${cls(x.d1)}-t">${x.d1 == null ? '' : fmtPct(x.d1)}</small></div>`).join('')}</div>` : ''}
+    <p class="hint">Sources : BCE, Fed de New York, Banque d'Angleterre, BNS. Données officielles publiées avec un jour de décalage.</p>`;
 }
 
 /* ---------- Marchés ---------- */
@@ -189,7 +278,7 @@ function renderMarkets() {
   const ranked = list.filter(i => i[p] != null).sort((a, b) => b[p] - a[p]);
   const mv = (lab, i) => i ? `<div class="mv"><div class="l">${lab}</div><div class="nm">${esc(i.n)}</div><div class="v ${cls(i[p])}-t">${esc(fmtPct(i[p]))}</div></div>` : '';
   const ups = ranked.filter(i => i[p] > 0).length;
-  $('#mk-movers').innerHTML = `<div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
+  $('#mk-movers').innerHTML = (ui.mCat === 'all' && ui.mZone === 'all' ? ratesHTML() : '') + `<p class="grp">Marchés (Yahoo, différé)</p><div class="movers">${mv('Plus forte hausse', ranked[0])}${mv('Plus forte baisse', ranked[ranked.length - 1])}
     <div class="mv"><div class="l">En hausse</div><div class="v">${ups} / ${ranked.length}</div></div>
     <div class="mv"><div class="l">Cours du</div><div class="v" style="font-size:16px">${esc(day(lastAt(list)))}</div></div></div>`;
   let out = '', last = '';
@@ -306,6 +395,12 @@ function renderSettings() {
     $('#ai-status').textContent = ai.active
       ? `Active (${ai.model}) · ${ai.done} publications analysées au dernier passage · ${ai.pending} en attente${ai.stopped ? ' · ' + ai.stopped : ''}${ai.errors && ai.errors.length ? ' · erreurs : ' + ai.errors.join(' ; ') : ''}`
       : `Inactive : ${ai.reason || 'pas encore lancée'}. Le classement par mots-clés est utilisé.`;
+    const nt = status.notify || {};
+    $('#notify-status').textContent = nt.active
+      ? `Actives · dernier résumé du matin : ${nt.last_digest ? day(nt.last_digest) : 'pas encore envoyé'} · ${nt.alerts || 0} alerte(s) au dernier passage`
+      : `Inactives : ${nt.reason || 'pas encore configurées'}.`;
+    const rs = status.rates || {}, cs = status.calendar || {};
+    $('#ops-status').textContent = `Taux officiels : ${rs.ok ? rs.n + ' séries' : 'indisponibles'}${rs.failed?.length ? ' · échecs : ' + rs.failed.join(' ; ') : ''} · calendrier : ${cs.ok ? cs.n + ' jours avec événements' : 'indisponible'}`;
     $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · fonds : ${status.funds?.ok ? status.funds.n : 'erreur'} · vérifié ${rel(status.updated)}`;
     $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
       `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(f.err)}</small></span><span class="${f.ok ? 'ok' : 'ko'}">${f.ok ? 'OK' : 'Échec'}</span></div>`).join('');
@@ -313,17 +408,17 @@ function renderSettings() {
 }
 
 /* ---------- rendu global ---------- */
-const titles = {news: 'Veille', markets: 'Marchés', funds: 'Fonds', saved: 'Suivis', settings: 'Réglages'};
+const titles = {news: 'Veille', agenda: 'Agenda', markets: 'Marchés', funds: 'Fonds', saved: 'Suivis', settings: 'Réglages'};
 function render() {
   const tab = st.tab;
   for (const t of Object.keys(titles)) $('#v-' + t).hidden = t !== tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#title').textContent = titles[tab];
-  const upd = tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : news.updated;
+  const upd = tab === 'markets' ? markets.updated : tab === 'funds' ? funds.updated : tab === 'agenda' ? cal.updated : news.updated;
   const asOf = tab === 'markets' ? lastAt(markets.items) : tab === 'funds' ? lastAt(funds.items) : '';
   $('#meta').textContent = upd ? `Actualisé ${stamp(upd)} (${rel(upd)})${asOf ? ` · cours au ${day(asOf)}` : ''}${tab === 'news' && ui.newCount ? ` · ${ui.newCount} nouveautés` : ''}` : 'En attente de la première collecte';
   $('#badge').hidden = !ui.newCount; $('#badge').textContent = ui.newCount > 99 ? '99+' : ui.newCount;
-  ({news: renderNews, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
+  ({news: renderNews, agenda: renderAgenda, markets: renderMarkets, funds: renderFunds, saved: renderSaved, settings: renderSettings})[tab]();
 }
 
 /* ---------- vu / à lire, annulation ---------- */
@@ -375,6 +470,7 @@ function drawTriage() {
     <p class="tr-t">${esc(it.t)}</p>
     ${it.ai && it.ai.p >= 2 ? `<p class="prio p${it.ai.p}">${it.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${it.ai.w ? ' · ' + esc(it.ai.w) : ''}</p>` : it.ai ? `<p class="prio p0">${it.ai.p === 1 ? 'Intérêt faible' : 'Hors périmètre'}</p>` : ''}
     ${it.ai ? `<p class="tr-s">${esc(it.ai.s)}</p>` : ''}
+    ${actHTML(it)}
     ${it.s && (!it.ai || it.s !== it.ai.s) ? `<p class="tr-s muted">${esc(it.s)}</p>` : ''}
     <div class="tags">${it.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div></div>`;
   box.style.transform = '';
@@ -425,6 +521,25 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   const card = t.closest('.item, #tr-card');
   if (card && card._swiped && Date.now() - card._swiped < 400) { e.preventDefault(); return; }
+  if (d.regnews) {
+    e.preventDefault(); e.stopPropagation();
+    if (st.regNews[d.regnews]) { delete st.regNews[d.regnews]; delete st.reg['n|' + d.regnews]; toast('Retiré du registre'); }
+    else {
+      const it = news.items.find(i => i.id === d.regnews) || st.saved[d.regnews];
+      if (it) { const a = it.ai || {}; st.regNews[d.regnews] = {t: it.t, u: it.u, d: it.d, sn: it.sn, e: a.e || '', a: a.a || '', pr: a.pr || []}; toast('Ajouté au registre (onglet Agenda)'); }
+    }
+    persist(); render(); if (triage) drawTriage(); return;
+  }
+  if (d.regnote) {
+    e.preventDefault(); e.stopPropagation();
+    const cur = (st.reg[d.regnote] || {}).n || '';
+    const n = prompt('Commentaire (reste sur cet iPhone, ne pas saisir d’information confidentielle) :', cur);
+    if (n !== null) { st.reg[d.regnote] = {...(st.reg[d.regnote] || {}), n: n.trim()}; persist(); render(); }
+    return;
+  }
+  if (t.id === 'reg-export') { exportCSV(); return; }
+  if (t.id === 'reg-all') { st.regAll = !st.regAll; persist(); render(); return; }
+  if (t.closest('#cal-f')) { st.calF = d.v; persist(); render(); return; }
   if (d.seen) { e.preventDefault(); e.stopPropagation(); act([d.seen], 'seen'); render(); return; }
   if (t.id === 'undo') { const u = $('#toast')._undo; $('#toast').hidden = true; if (u) u(); return; }
   if (t.id === 'seen-all') { act(newsFiltered(false).filter(i => !st.read[i.id]).map(i => i.id), 'seen'); render(); return; }
@@ -465,6 +580,7 @@ document.addEventListener('change', e => {
     const z = new Set(st.zones); e.target.checked ? z.add(d.zone) : z.delete(d.zone); st.zones = [...z];
     ui.nZone = ui.mZone = 'all';
   }
+  if (d.regst) { st.reg[d.regst] = {...(st.reg[d.regst] || {}), s: e.target.value}; persist(); render(); return; }
   if (e.target.id === 'auto-seen0') { st.autoSeen0 = e.target.checked; persist(); load(); return; }
   if (d.cat) {
     const c = new Set(st.hiddenCats); e.target.checked ? c.delete(d.cat) : c.add(d.cat); st.hiddenCats = [...c];

@@ -3,10 +3,9 @@
 Pour chaque publication pas encore analysée : résumé en français, catégories,
 priorité de 0 à 3 pour les activités suivies (FX, dérivés, repo) et motif.
 
-Fournisseur par défaut : GitHub Models, gratuit dans les limites de GitHub,
-appelé avec le jeton automatique de GitHub Actions. Aucune clé à créer,
-aucun coût. Si la limite gratuite est atteinte, les publications restantes
-attendent la collecte suivante.
+Fournisseur par défaut : offre gratuite de Google Gemini (secret GEMINI_API_KEY).
+Si la limite gratuite est atteinte, les publications restantes attendent la
+collecte suivante. Version 2 : date d'effet, processus touchés, action attendue.
 
 Option : fournisseur "anthropic" (API Claude, payante à l'usage) si le secret
 ANTHROPIC_API_KEY existe et que config/ai.json le demande.
@@ -21,7 +20,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
+PROCESSES = ["confirmation", "reporting", "marges", "reglement", "collateral", "valorisation", "liquidite", "kyc", "aucun"]
 GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
 # Ancien point d'accès (Azure), accepte aussi le jeton GitHub ; noms de modèles sans préfixe « openai/ »
 GITHUB_MODELS_FALLBACK = "https://models.inference.ai.azure.com/chat/completions"
@@ -37,8 +37,11 @@ Pour chacune, tu produis :
   1 = lien faible (marchés financiers en général) ;
   0 = sans rapport.
 - "motif" : si priorite >= 2, quelques mots qui disent pourquoi (ex. « EMIR 3 : compte actif ») ; sinon chaîne vide.
+- "date_effet" : date d'entrée en vigueur ou d'échéance au format AAAA-MM-JJ si elle figure dans le titre ou l'extrait (AAAA-MM-01 si seul le mois est donné) ; sinon chaîne vide. Ne devine jamais une date.
+- "processus" : processus opérationnels touchés, parmi : confirmation (confirmation et affirmation des opérations), reporting (déclarations aux référentiels centraux, EMIR, CFTC, SFTR), marges (appels de marge, IM/VM, CCP), reglement (règlement-livraison, CLS, T+1, échecs), collateral (gestion du collatéral, haircuts), valorisation (prix, courbes, indices de référence), liquidite (financement, LCR, marché monétaire), kyc (onboarding, LBC/FT) ; ["aucun"] si rien de concret.
+- "action" : si priorite >= 2, l'action concrète attendue d'une équipe opérations FX / dérivés, en une phrase courte commençant par un verbe (ex. « Vérifier l'impact sur les cut-offs de confirmation ») ; sinon chaîne vide. N'invente pas d'obligation absente du texte : si le texte ne permet pas de conclure, écris « Lire le texte pour évaluer l'impact ».
 Les publications de presse peuvent être imprécises ou promotionnelles : ne leur donne pas plus de priorité que leur contenu ne le justifie.
-Réponds uniquement avec un objet JSON de la forme {"items": [{"id": ..., "resume": ..., "categories": [...], "priorite": 0, "motif": ...}]}, un élément par publication reçue."""
+Réponds uniquement avec un objet JSON de la forme {"items": [{"id": ..., "resume": ..., "categories": [...], "priorite": 0, "motif": ..., "date_effet": "", "processus": [...], "action": ""}]}, un élément par publication reçue."""
 
 
 def _schema(cat_ids: list[str]) -> dict:
@@ -55,8 +58,11 @@ def _schema(cat_ids: list[str]) -> dict:
                         "categories": {"type": "array", "items": {"type": "string", "enum": cat_ids}},
                         "priorite": {"type": "integer", "enum": [0, 1, 2, 3]},
                         "motif": {"type": "string"},
+                        "date_effet": {"type": "string"},
+                        "processus": {"type": "array", "items": {"type": "string", "enum": PROCESSES}},
+                        "action": {"type": "string"},
                     },
-                    "required": ["id", "resume", "categories", "priorite", "motif"],
+                    "required": ["id", "resume", "categories", "priorite", "motif", "date_effet", "processus", "action"],
                     "additionalProperties": False,
                 },
             }
@@ -199,6 +205,14 @@ class AnthropicAPI:
         return _parse(text), {"in": response.usage.input_tokens, "out": response.usage.output_tokens}
 
 
+def _needs(i: dict) -> bool:
+    """À analyser : jamais analysé, ou analysé avec l'ancienne consigne et jugé prioritaire (2-3)."""
+    ai = i.get("ai")
+    if not ai:
+        return True
+    return ai.get("v") != PROMPT_VERSION and ai.get("p", 0) >= 2
+
+
 def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
     """Ajoute item["ai"] aux publications non analysées. Modifie items sur place."""
     provider = {"anthropic": AnthropicAPI, "github-models": GitHubModels}.get(cfg.get("provider"), Gemini)(cfg)
@@ -212,7 +226,7 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
     schema = _schema(cat_ids)
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=cfg.get("backlog_days", 30))).isoformat()
-    todo = [i for i in items if i["d"] >= cutoff and (i.get("ai") or {}).get("v") != PROMPT_VERSION]
+    todo = [i for i in items if i["d"] >= cutoff and _needs(i)]
     todo = todo[: cfg.get("max_items_per_run", 60)]  # items est trié du plus récent au plus ancien
     by_id = {i["id"]: i for i in todo}
     size = cfg.get("batch_size", 15)
@@ -242,12 +256,16 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
                 prio = max(0, min(3, int(r.get("priorite", 0))))
             except (TypeError, ValueError):
                 prio = 0
+            eff = str(r.get("date_effet") or "").strip()
+            eff = eff if re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", eff) else ""
+            procs = [x for x in (r.get("processus") or []) if x in PROCESSES and x != "aucun"][:4]
             item["ai"] = {"s": r["resume"].strip()[:600], "c": cats, "p": prio,
-                          "w": str(r.get("motif", "")).strip()[:120], "v": PROMPT_VERSION}
+                          "w": str(r.get("motif", "")).strip()[:120], "v": PROMPT_VERSION,
+                          "e": eff, "pr": procs, "a": str(r.get("action") or "").strip()[:200] if prio >= 2 else ""}
             done += 1
         time.sleep(cfg.get("pause_seconds", 5))  # reste sous la limite de requêtes par minute
 
-    pending = sum(1 for i in items if i["d"] >= cutoff and (i.get("ai") or {}).get("v") != PROMPT_VERSION)
+    pending = sum(1 for i in items if i["d"] >= cutoff and _needs(i))
     status = {"active": True, "model": provider.name, "done": done, "pending": pending,
               "tokens": usage, "errors": errors[:5]}
     if getattr(provider, "quota_msgs", None):

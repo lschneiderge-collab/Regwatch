@@ -39,9 +39,23 @@
       <button data-v="all" class="on">Tout</button><button data-v="prio">Priorité</button><button data-v="official">Officiel</button><button data-v="press">Presse</button><button data-v="unread">Non lus</button>
     </div>
     <div id="dossier"></div>
+    <div id="src-health"></div>
     <div class="tools" id="news-tools"></div>
     <p class="hint swipe-hint">Glisser à gauche : vu · à droite : à lire ⭐</p>
     <div id="news-list"></div>
+  </section>
+
+  <section id="v-agenda" class="view" hidden>
+    <div class="seg" id="cal-f">
+      <button data-v="major">Majeures</button><button data-v="all">Toutes devises</button><button data-v="ndf">NDF</button><button data-v="deadl">Échéances</button>
+    </div>
+    <p class="hint">Places fermées (jours ouvrés) sur 60 jours, dates IMM, fins de mois et de trimestre, jalons des dossiers. Calendriers de place approximatifs : le calendrier CLS ou celui de ta banque fait foi.</p>
+    <div id="cal-list"></div>
+    <h2>Registre réglementaire</h2>
+    <p class="hint" id="reg-sum"></p>
+    <div class="tools"><button class="tool main" id="reg-export">⬇︎ Exporter (CSV / Excel)</button><button class="tool" id="reg-all">Tout afficher</button></div>
+    <p class="hint">Jalons des dossiers et publications ajoutées depuis la Veille (« + Registre »). Statuts et commentaires restent sur cet iPhone : rien n'est publié.</p>
+    <div id="reg-list"></div>
   </section>
 
   <section id="v-markets" class="view" hidden>
@@ -80,6 +94,9 @@
     <div class="card"><p class="tg" id="ai-status" style="margin:0">—</p>
       <label class="tg"><span>Marquer vues les news hors périmètre<small>Priorité 0 selon l'IA. Désactivé par défaut : l'IA peut se tromper.</small></span>
       <span class="sw"><input type="checkbox" id="auto-seen0"><i></i></span></label></div>
+    <h2>Alertes et résumé du matin</h2>
+    <p class="hint">Notifications gratuites via l'app ntfy : alerte pour chaque publication en priorité haute, résumé chaque jour ouvré vers 7–8 h (veille, fermetures de places, échéances, taux).</p>
+    <div class="card"><p class="tg" id="notify-status" style="margin:0">—</p><p class="tg" id="ops-status" style="margin:0">—</p></div>
     <h2>Sources</h2>
     <p class="hint" id="src-summary"></p>
     <div class="card" id="set-sources"></div>
@@ -105,6 +122,7 @@
 
 <nav class="tabs" id="tabs">
   <button data-tab="news" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z M8 10h8M8 14h8M8 18h5" /></svg><span>Veille</span><b class="badge" id="badge" hidden></b></button>
+  <button data-tab="agenda"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h3" /></svg><span>Agenda</span></button>
   <button data-tab="markets"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8" /></svg><span>Marchés</span></button>
   <button data-tab="funds"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg><span>Fonds</span></button>
   <button data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg><span>Suivis</span></button>

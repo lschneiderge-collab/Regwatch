@@ -273,6 +273,34 @@
       "zone": "ASIA",
       "type": "press",
       "url": "https://news.google.com/rss/search?q=MAS+OR+HKMA+OR+JFSA+regulation&hl=en&gl=SG&ceid=SG:en"
+    },
+    {
+      "id": "cftc",
+      "name": "CFTC – Communiqués",
+      "zone": "US",
+      "type": "official",
+      "url": "https://www.cftc.gov/RSS/RSSGP/rssgp.xml"
+    },
+    {
+      "id": "cftc-news",
+      "name": "CFTC (presse)",
+      "zone": "US",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=CFTC+swaps+OR+derivatives+OR+%22swap+dealer%22+rule&hl=en&gl=US&ceid=US:en"
+    },
+    {
+      "id": "isda-news",
+      "name": "ISDA (presse)",
+      "zone": "GLOBAL",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=ISDA+derivatives+OR+%22ISDA%22+margin+OR+%22ISDA%22+clearing&hl=en&gl=GB&ceid=GB:en"
+    },
+    {
+      "id": "fxsettle-news",
+      "name": "CLS / règlement FX (presse)",
+      "zone": "GLOBAL",
+      "type": "press",
+      "url": "https://news.google.com/rss/search?q=%22CLS%22+FX+settlement+OR+%22GFXC%22+OR+%22FX+settlement+risk%22&hl=en&gl=GB&ceid=GB:en"
     }
   ],
   "categories": [

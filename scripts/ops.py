@@ -1,0 +1,269 @@
+"""Données opérations FX / dérivés : calendrier, taux de référence officiels, alertes.
+
+- calendar() : jours fermés par devise (calendriers de place de la bibliothèque
+  `holidays`, hors ligne), dates IMM, rolls CDS, fins de trimestre, jalons
+  réglementaires des dossiers. Approximation : le calendrier de règlement
+  qui fait foi reste celui de CLS / de la banque.
+- rates() : €STR, SOFR, EFFR, SONIA, SARON, taux directeurs BCE / BNS et cours
+  de référence BCE, depuis les API publiques des banques centrales (gratuites).
+- notify() : alertes « priorité haute » et résumé du matin via ntfy (gratuit),
+  si le secret NTFY_TOPIC existe.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import os
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import requests
+
+UA = {"User-Agent": "Mozilla/5.0 (compatible; regwatch/1.0; usage personnel)"}
+TZ = ZoneInfo("Europe/Zurich")
+APP_URL = "https://lschneiderge-collab.github.io/Regwatch/"
+
+# Devise -> (type, code, libellé de la place). "fin" = calendrier de place financière, "pays" = jours fériés nationaux.
+CCY = {
+    "USD": ("fin", "XFED", "Fedwire"), "EUR": ("fin", "XECB", "TARGET2"), "CHF": ("fin", "XSWX", "SIX"),
+    "GBP": ("fin", "XLON", "Londres"), "JPY": ("fin", "XJPX", "Tokyo"), "CAD": ("fin", "XTSE", "Toronto"),
+    "AUD": ("fin", "XASX", "Sydney"), "NZD": ("fin", "XNZE", "Wellington"), "SEK": ("fin", "XSTO", "Stockholm"),
+    "NOK": ("fin", "XOSL", "Oslo"), "DKK": ("pays", "DK", "Danemark"), "PLN": ("fin", "XWAR", "Varsovie"),
+    "CZK": ("fin", "XPRA", "Prague"), "HUF": ("fin", "XBUD", "Budapest"), "CNY": ("fin", "XSHG", "Chine"),
+    "HKD": ("fin", "XHKG", "Hong Kong"), "SGD": ("fin", "XSES", "Singapour"), "MXN": ("fin", "XMEX", "Mexico"),
+    "ZAR": ("fin", "XJSE", "Johannesburg"), "TRY": ("fin", "XIST", "Istanbul"), "ILS": ("pays", "IL", "Israël"),
+    "INR": ("fin", "XNSE", "Inde"), "KRW": ("fin", "XKRX", "Séoul"), "TWD": ("fin", "XTAI", "Taïwan"),
+    "IDR": ("fin", "XIDX", "Jakarta"), "PHP": ("pays", "PH", "Philippines"), "MYR": ("pays", "MY", "Malaisie"),
+    "VND": ("pays", "VN", "Vietnam"), "BRL": ("fin", "BVMF", "São Paulo"), "CLP": ("pays", "CL", "Chili"),
+    "COP": ("fin", "XBOG", "Bogotá"), "PEN": ("pays", "PE", "Pérou"), "ARS": ("fin", "XBUE", "Buenos Aires"),
+    "KZT": ("pays", "KZ", "Kazakhstan"), "EGP": ("pays", "EG", "Égypte"), "NGN": ("pays", "NG", "Nigeria"),
+}
+NDF = {"CNY", "INR", "KRW", "TWD", "IDR", "PHP", "MYR", "VND", "BRL", "CLP", "COP", "PEN", "ARS", "KZT", "EGP", "NGN"}
+MAJOR = ["USD", "EUR", "CHF", "GBP", "JPY"]
+
+
+def _third_wed(y: int, m: int) -> date:
+    d = date(y, m, 15)
+    return d + timedelta(days=(2 - d.weekday()) % 7)
+
+
+def _last_bday(y: int, m: int, closed: set[date]) -> date:
+    d = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
+    while d.weekday() >= 5 or d in closed:
+        d -= timedelta(days=1)
+    return d
+
+
+def calendar(dossiers: list[dict], days: int = 60) -> dict:
+    import holidays
+
+    today = datetime.now(TZ).date()
+    end = today + timedelta(days=days)
+    years = list(range(today.year, end.year + 1))
+    closed: dict[str, dict[date, str]] = {}
+    errors = []
+    for ccy, (kind, code, _) in CCY.items():
+        try:
+            f = holidays.financial_holidays if kind == "fin" else holidays.country_holidays
+            langs = getattr(f(code, years=years[0]), "supported_languages", ()) or ()
+            lang = next((l for l in ("fr", "en_US", "en_GB", "en") if l in langs), None)
+            h = f(code, years=years, language=lang) if lang else f(code, years=years)
+            closed[ccy] = {d: n for d, n in h.items() if today <= d <= end and d.weekday() < 5}
+        except Exception as exc:
+            errors.append(f"{ccy}: {exc}"[:80])
+
+    ev: dict[str, list[dict]] = {}
+    add = lambda d, e: ev.setdefault(d.isoformat(), []).append(e)
+
+    for ccy, hs in closed.items():
+        for d, name in hs.items():
+            add(d, {"k": "closed", "ccy": ccy, "t": name, "ndf": ccy in NDF, "major": ccy in MAJOR})
+
+    for y in years:
+        for m in (3, 6, 9, 12):
+            d = _third_wed(y, m)
+            if today <= d <= end:
+                add(d, {"k": "imm", "t": "Date IMM : échéance des futures et options de change, roll des positions"})
+            q = _last_bday(y, m, set(closed.get("USD", {})))
+            if today <= q <= end:
+                add(q, {"k": "qend", "t": "Fin de trimestre : tensions possibles sur le repo et les swaps de change, bilans arrêtés"})
+        for m in (3, 9):
+            d = date(y, m, 20)
+            if today <= d <= end:
+                add(d, {"k": "roll", "t": "Roll semestriel des indices CDS (iTraxx, CDX)"})
+        for m in range(1, 13):
+            d = _last_bday(y, m, set(closed.get("EUR", {})))
+            if today <= d <= end and m not in (3, 6, 9, 12):
+                add(d, {"k": "mend", "t": "Fin de mois : pics de règlements et d'appels de marge"})
+
+    for dos in dossiers:
+        for m in dos.get("milestones", []):
+            if len(m["d"]) == 10:
+                d = date.fromisoformat(m["d"])
+                if today <= d <= today + timedelta(days=400):
+                    add(d, {"k": "reg", "t": m["t"], "dossier": dos["title"]})
+
+    out = [{"d": d, "ev": sorted(e, key=lambda x: (x["k"] != "closed", not x.get("major"), x.get("ccy", "")))}
+           for d, e in sorted(ev.items())]
+    return {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "from": today.isoformat(),
+            "days": out, "places": {c: v[2] for c, v in CCY.items()}, "errors": errors}
+
+
+# ---------- taux de référence officiels ----------
+def _get(url: str, **kw) -> requests.Response:
+    r = requests.get(url, timeout=30, headers={**UA, **kw.pop("headers", {})}, **kw)
+    r.raise_for_status()
+    return r
+
+
+def _ecb(key: str, n: int = 70) -> list[tuple[str, float]]:
+    r = _get(f"https://data-api.ecb.europa.eu/service/data/{key}?lastNObservations={n}&format=csvdata")
+    rows = list(csv.DictReader(io.StringIO(r.text)))
+    return [(x["TIME_PERIOD"], float(x["OBS_VALUE"])) for x in rows if x.get("OBS_VALUE")]
+
+
+def _nyfed(path: str) -> list[tuple[str, float]]:
+    j = _get(f"https://markets.newyorkfed.org/api/rates/{path}/last/70.json").json()
+    return sorted((x["effectiveDate"], float(x["percentRate"])) for x in j["refRates"])
+
+
+def _boe(code: str) -> list[tuple[str, float]]:
+    start = (date.today() - timedelta(days=110)).strftime("%d/%b/%Y")
+    r = _get("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp", params={
+        "csv.x": "yes", "Datefrom": start, "Dateto": "now", "SeriesCodes": code, "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y", "VFD": "N"})
+    out = []
+    for row in csv.reader(io.StringIO(r.text)):
+        try:
+            out.append((datetime.strptime(row[0].strip(), "%d %b %Y").date().isoformat(), float(row[1])))
+        except (ValueError, IndexError):
+            continue
+    return sorted(out)
+
+
+def _snb(cube: str, want: str) -> list[tuple[str, float]]:
+    """Cube du portail de données de la BNS ; `want` = valeur de la colonne de dimension recherchée."""
+    r = _get(f"https://data.snb.ch/api/cube/{cube}/data/csv/en")
+    lines = [l for l in r.text.splitlines() if l.count(";") >= 2]
+    out = []
+    for row in csv.reader(lines, delimiter=";"):
+        if len(row) >= 3 and row[1].strip('"') == want and row[2].strip('"'):
+            try:
+                out.append((row[0].strip('"'), float(row[2].strip('"'))))
+            except ValueError:
+                continue
+    return sorted(out)[-70:]
+
+
+RATES = [
+    # id, libellé, groupe, fonction
+    ("estr", "€STR (taux au jour le jour en euro)", "ref", lambda: _ecb("EST/B.EU000A2X2A25.WT")),
+    ("sofr", "SOFR (repo au jour le jour en dollar)", "ref", lambda: _nyfed("secured/sofr")),
+    ("effr", "Fed funds effectif (EFFR)", "ref", lambda: _nyfed("unsecured/effr")),
+    ("sonia", "SONIA (au jour le jour en livre)", "ref", lambda: _boe("IUDSOIA")),
+    ("saron", "SARON (repo au jour le jour en franc)", "ref", lambda: _snb("zirepo", "SARON")),
+    ("dfr", "BCE – taux de la facilité de dépôt", "policy", lambda: _ecb("FM/D.U2.EUR.4F.KR.DFR.LEV")),
+    ("snb", "BNS – taux directeur", "policy", lambda: _snb("snboffzisa", "LZ")),
+]
+ECB_FX = ["USD", "CHF", "GBP", "JPY", "CNY", "SEK", "NOK", "PLN"]
+
+
+def rates() -> tuple[dict, dict]:
+    items, failed = [], []
+    for rid, label, grp, fn in RATES:
+        try:
+            obs = fn()
+            if not obs:
+                raise ValueError("aucune observation")
+        except Exception as exc:
+            failed.append(f"{rid}: {str(exc)[:90]}")
+            continue
+        last_d, last = obs[-1]
+        prev = obs[-2][1] if len(obs) > 1 else None
+        m1 = next((v for d, v in reversed(obs) if d <= (date.fromisoformat(last_d[:10]) - timedelta(days=30)).isoformat()), None)
+        items.append({"id": rid, "n": label, "g": grp, "v": last, "at": last_d[:10],
+                      "d1": None if prev is None else round((last - prev) * 100, 1),
+                      "m1": None if m1 is None else round((last - m1) * 100, 1),
+                      "h": [v for _, v in obs[-60:]]})
+    fx = []
+    try:
+        r = _get(f"https://data-api.ecb.europa.eu/service/data/EXR/D.{'+'.join(ECB_FX)}.EUR.SP00.A?lastNObservations=2&format=csvdata")
+        by = {}
+        for x in csv.DictReader(io.StringIO(r.text)):
+            by.setdefault(x["CURRENCY"], []).append((x["TIME_PERIOD"], float(x["OBS_VALUE"])))
+        for c in ECB_FX:
+            o = sorted(by.get(c, []))
+            if o:
+                fx.append({"c": c, "v": o[-1][1], "at": o[-1][0],
+                           "d1": round((o[-1][1] / o[-2][1] - 1) * 100, 3) if len(o) > 1 else None})
+    except Exception as exc:
+        failed.append(f"ecb-fx: {str(exc)[:90]}")
+    data = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "items": items, "fx": fx}
+    return data, {"ok": bool(items), "n": len(items), "failed": failed}
+
+
+# ---------- alertes ntfy ----------
+def _push(topic: str, title: str, msg: str, prio: int = 3, click: str = APP_URL, tags: list | None = None) -> bool:
+    try:
+        r = requests.post("https://ntfy.sh/", timeout=20, json={
+            "topic": topic, "title": title[:120], "message": msg[:3800], "priority": prio,
+            "click": click, "tags": tags or []})
+        return r.ok
+    except requests.RequestException:
+        return False
+
+
+def notify(news: list[dict], cal: dict, rt: dict, state: dict) -> tuple[dict, dict]:
+    """Alertes priorité haute (une par publication) et résumé du matin (jours ouvrés, 6 h – 9 h, heure suisse)."""
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        return state, {"active": False, "reason": "secret NTFY_TOPIC absent"}
+    now = datetime.now(TZ)
+    sent = set(state.get("sent", []))
+    first_run = "sent" not in state  # premier passage : on n'envoie pas tout l'historique
+    recent = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
+    hot = [i for i in news if (i.get("ai") or {}).get("p") == 3 and i["d"] >= recent and i["id"] not in sent]
+    n_alert = 0
+    if first_run:
+        sent.update(i["id"] for i in hot)
+    else:
+        for i in hot[:5]:
+            ai = i["ai"]
+            body = ai["s"] + (f"\n→ {ai['a']}" if ai.get("a") else "") + (f"\nDate d'effet : {ai['e']}" if ai.get("e") else "")
+            if _push(topic, f"🔴 {ai.get('w') or i['t']}", f"{i['t']}\n\n{body}\n\n{i['sn']}", 4, i["u"], ["rotating_light"]):
+                sent.add(i["id"]); n_alert += 1
+        if len(hot) > 5:
+            _push(topic, f"{len(hot) - 5} autres publications en priorité haute", "Ouvre la Veille, filtre Priorité.", 3)
+            sent.update(i["id"] for i in hot[5:])
+
+    digest = False
+    today = now.date().isoformat()
+    if 6 <= now.hour < 9 and now.weekday() < 5 and state.get("digest") != today:
+        since = (datetime.now(timezone.utc) - timedelta(hours=72 if now.weekday() == 0 else 24)).isoformat()
+        top = sorted([i for i in news if i["d"] >= since and (i.get("ai") or {}).get("p", 0) >= 2],
+                     key=lambda i: i["d"], reverse=True)
+        top = sorted(top, key=lambda i: -i["ai"]["p"])[:5]
+        lines = ["📰 Veille (" + ("depuis vendredi" if now.weekday() == 0 else "24 h") + ")"]
+        lines += [f"{'🔴' if i['ai']['p'] == 3 else '🟠'} {i['ai'].get('w') or i['t'][:90]}" for i in top] or ["Rien de prioritaire."]
+        lines.append("\n📅 Opérations (7 jours)")
+        horizon = (now.date() + timedelta(days=7)).isoformat()
+        evs = []
+        for dday in cal.get("days", []):
+            if dday["d"] > horizon:
+                break
+            ccys = [e["ccy"] for e in dday["ev"] if e["k"] == "closed"]
+            other = [e["t"] for e in dday["ev"] if e["k"] in ("imm", "qend", "reg", "roll")]
+            lab = date.fromisoformat(dday["d"]).strftime("%d.%m")
+            if ccys:
+                evs.append(f"{lab} fermé : {', '.join(ccys[:12])}{'…' if len(ccys) > 12 else ''}")
+            evs += [f"{lab} {t[:90]}" for t in other]
+        lines += evs or ["Aucune fermeture ni échéance."]
+        if rt.get("items"):
+            lines.append("\n📈 Taux")
+            for r in rt["items"]:
+                d1 = f" ({r['d1']:+.1f} pb)" if r.get("d1") not in (None, 0) else ""
+                lines.append(f"{r['id'].upper()} {r['v']:.3f} %{d1}")
+        digest = _push(topic, f"RegWatch – {now.strftime('%d.%m')}", "\n".join(lines), 3)
+        if digest:
+            state["digest"] = today
+    state["sent"] = sorted(sent)[-800:]
+    return state, {"active": True, "alerts": n_alert, "digest": digest, "last_digest": state.get("digest")}
