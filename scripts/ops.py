@@ -476,6 +476,59 @@ LIQ = [
 COT = {"EUR": "099741", "JPY": "097741", "CHF": "092741", "GBP": "096742", "CAD": "090741", "AUD": "232741", "MXN": "095741", "NZD": "112741"}
 
 
+UST = {"3M": "3 Mo", "1A": "1 Yr", "2A": "2 Yr", "5A": "5 Yr", "10A": "10 Yr", "30A": "30 Yr"}
+
+
+def _treasury() -> dict:
+    """Courbe US (par yields) publiée par le Trésor américain, sans FRED."""
+    out = {t: [] for t in UST}
+    y = date.today().year
+    for yr in (y - 1, y):
+        r = _get(f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{yr}/all",
+                 params={"type": "daily_treasury_yield_curve", "field_tdr_date_value": yr, "page": "", "_format": "csv"})
+        for x in csv.DictReader(io.StringIO(r.text)):
+            try:
+                d = datetime.strptime(x["Date"], "%m/%d/%Y").date().isoformat()
+            except Exception:
+                continue
+            for t, col in UST.items():
+                if x.get(col) not in (None, "", "N/A"):
+                    out[t].append((d, float(x[col])))
+    out = {t: sorted(v) for t, v in out.items() if v}
+    if not out:
+        raise ValueError("CSV du Trésor vide")
+    return out
+
+
+def _nyfed(kind: str) -> list:
+    """Montants quotidiens acceptés aux opérations de pension de la Fed de New York (milliards USD)."""
+    end = date.today()
+    r = _get(f"https://markets.newyorkfed.org/api/rp/{kind}/all/results/search.json",
+             params={"startDate": (end - timedelta(days=400)).isoformat(), "endDate": end.isoformat()})
+    j = r.json()
+    ops = (j.get("repo") or {}).get("operations") or []
+    if not ops:
+        raise ValueError(f"réponse inattendue : {str(j)[:120]}")
+    by = {}
+    for o in ops:
+        by[o["operationDate"]] = by.get(o["operationDate"], 0) + float(o.get("totalAmtAccepted") or 0) / 1e9
+    return sorted(by.items())
+
+
+YH = [("^VIX", "VIX (volatilité actions US)", "pts", "Peur sur les actions : > 25 = stress, < 15 = calme."),
+      ("^MOVE", "MOVE (volatilité taux US)", "pts", "Volatilité implicite des Treasuries : > 120 = tension sur les taux, marges et collatéral."),
+      ("DX-Y.NYB", "Indice dollar (DXY)", "pts", "Dollar fort = financement USD plus cher, pression sur les bases cross-currency."),
+      ("HYG", "Obligations high yield (HYG)", "USD", "Prix de l'ETF high yield : une baisse marquée signale un écartement des spreads de crédit.")]
+
+
+def _yahoo(sym: str) -> list:
+    import yfinance as yf
+    h = yf.Ticker(sym).history(period="2y", interval="1d", auto_adjust=False)["Close"].dropna()
+    if h.empty:
+        raise ValueError("aucune donnée")
+    return [(i.date().isoformat(), float(v)) for i, v in h.items()]
+
+
 def macro() -> tuple[dict, dict]:
     failed, curves, liq, cot = [], {}, [], []
     # Courbes
@@ -486,14 +539,15 @@ def macro() -> tuple[dict, dict]:
         fred_ok = False
         failed.append(f"FRED indisponible : {str(exc)[:90]}")
     try:
-        if not fred_ok:
-            raise ValueError("FRED indisponible")
-        us = {}
-        for t, sid in US_IDS.items():
-            us[t] = _fred(sid, 400)
-        curves["USD"] = us
+        curves["USD"] = _treasury()
     except Exception as exc:
-        failed.append(f"courbe USD : {str(exc)[:90]}")
+        failed.append(f"courbe USD (Trésor) : {str(exc)[:90]}")
+        try:
+            if not fred_ok:
+                raise ValueError("FRED indisponible")
+            curves["USD"] = {t: _fred(sid, 400) for t, sid in US_IDS.items()}
+        except Exception as exc2:
+            failed.append(f"courbe USD (FRED) : {str(exc2)[:90]}")
     try:
         key = "YC/B.U2.EUR.4F.G_N_A.SV_C_YM." + "+".join(EU_IDS.values())
         r = _get(f"https://data-api.ecb.europa.eu/service/data/{key}?lastNObservations=300&format=csvdata")
@@ -535,11 +589,17 @@ def macro() -> tuple[dict, dict]:
             cv[ccy]["s210"] = round((v10 - v2) * 100)
             cv[ccy]["s210m1"] = None if a2 is None or a10 is None else round(((v10 - v2) - (a10 - a2)) * 100)
 
-    # Liquidité
-    for sid, label, unit, div, why in (LIQ if fred_ok else []):
+    # Liquidité et stress : FRED si joignable, sinon Fed de New York + Yahoo
+    src = []
+    if fred_ok:
+        src += [(sid, label, unit, why, (lambda sid=sid, div=div: [(d, v / div) for d, v in _fred(sid, 800)])) for sid, label, unit, div, why in LIQ]
+    else:
+        src += [("RRP", "Reverse repo de la Fed (ON RRP)", "Md USD", "Liquidité excédentaire parquée à la Fed. Proche de 0 = coussin épuisé, les tensions repo deviennent plus probables.", lambda: _nyfed("reverserepo")),
+                ("SRF", "Repo permanent de la Fed (SRF)", "Md USD", "Recours au guichet repo de la Fed. Un montant élevé (fins de mois, de trimestre) = repo sous tension.", lambda: _nyfed("repo"))]
+    src += [(sym, label, unit, why, (lambda sym=sym: _yahoo(sym))) for sym, label, unit, why in YH]
+    for sid, label, unit, why, fn in src:
         try:
-            o = _fred(sid, 800)
-            o = [(d, v / div) for d, v in o]
+            o = fn()
             last = o[-1][1]
             w1, m1, y1 = _at(o, 7), _at(o, 30), _at(o, 365)
             liq.append({"id": sid, "n": label, "u": unit, "why": why, "v": round(last, 2), "at": o[-1][0],
