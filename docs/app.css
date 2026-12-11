@@ -332,3 +332,4 @@ body.compact .item .act{display:none}
 .dups[open] summary{margin-bottom:4px}
 .dup{display:block;padding:7px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.35}
 .dup span{display:block;font-size:11.5px;color:var(--muted)}
+.mk-ld{font-size:10.5px;color:var(--muted);opacity:.75;margin-top:1px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

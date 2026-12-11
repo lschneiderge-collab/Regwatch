@@ -203,8 +203,17 @@ def update_markets() -> dict:
             "d1": chg(1), "w1": chg(5), "m1": chg(21), "y1": chg(len(vals) - 1),
             "ytd": round((last / ytd_base[-1] - 1) * 100, 2) if ytd_base else None,
             "at": closes.index[-1].strftime("%Y-%m-%d"),
+            "ld": NOW.isoformat(timespec="minutes"),  # heure du chargement de ce cours
             "h": [round(v, 4) for v in vals[-130:]],
         })
+
+    # cours non reçu ce passage : on garde le précédent, avec son heure de chargement d'origine
+    prev = {r["s"]: r for r in load(OUT / "markets.json", {}).get("items", [])}
+    order = {i["s"]: k for k, i in enumerate(inst)}
+    for sym in failed:
+        if sym in prev and rows:
+            rows.append({**prev[sym], **next(i for i in inst if i["s"] == sym)})
+    rows.sort(key=lambda r: order[r["s"]])
 
     if not rows:  # Yahoo indisponible : on garde les données précédentes
         return {"ok": False, "err": "aucun cours reçu", "failed": failed}

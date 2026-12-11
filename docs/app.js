@@ -74,6 +74,14 @@ const stamp = iso => {
   return `${d.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'})} à ${d.toLocaleTimeString('fr-CH', {hour: '2-digit', minute: '2-digit'})}`;
 };
 const day = ymd => ymd ? new Date(ymd + 'T12:00:00').toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}) : '—';
+// Heure du dernier chargement du cours (heure de l'iPhone) ; séance indiquée si elle n'est pas celle du chargement.
+const ldTag = i => {
+  const t = i.ld || markets.updated;
+  if (!t) return '';
+  const d = new Date(t), f = o => d.toLocaleString('fr-CH', o);
+  const sess = i.at && i.at !== isoDay(d) ? ` · séance ${new Date(i.at + 'T12:00:00').toLocaleDateString('fr-CH', {day: '2-digit', month: '2-digit'})}` : '';
+  return `<div class="mk-ld" title="Heure du dernier chargement de ce cours">⟳ ${f({day: '2-digit', month: '2-digit'})} ${f({hour: '2-digit', minute: '2-digit'})}${sess}</div>`;
+};
 const lastAt = items => items.reduce((m, i) => i.at && i.at > m ? i.at : m, '');
 const staleTag = (i, ref) => i.at && ref && (new Date(ref) - new Date(i.at)) / 864e5 > 3 ? `<span class="stale">cours du ${esc(day(i.at))}</span>` : '';
 const rel = iso => {
@@ -515,7 +523,7 @@ function renderMarkets() {
     if (i.cat !== last && ui.mCat === 'all' && m === 'cours') { out += `<p class="grp">${esc(markets.categories[i.cat] || i.cat)}</p>`; last = i.cat; }
     const h = periodSlice(i.h, p), open = ui.open === i.s;
     out += `<div class="mk"><button class="mk-row" data-open="${esc(i.s)}" aria-expanded="${open}">
-      <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)} ${staleTag(i, lastAt(markets.items))}</div></div>
+      <div><div class="mk-n">${esc(i.n)}</div><div class="mk-s">${esc(i.s)} · ${esc(i.zone)} ${staleTag(i, lastAt(markets.items))}</div>${ldTag(i)}</div>
       <svg class="spark" viewBox="0 0 64 28"><path d="${sparkPath(h, 64, 28)}" fill="none" stroke="var(--${h[h.length - 1] >= h[0] ? 'up' : 'down'})" stroke-width="1.6"/></svg>
       <div class="mk-v"><div class="mk-p">${esc(fmtNum(i.p, i.unit))}</div><span class="pct ${cls(i[p])}">${esc(fmtPct(i[p]))}</span></div></button>
       ${open ? `<div class="mk-detail"><div class="fig" id="chart" data-s="${esc(i.s)}"></div>
