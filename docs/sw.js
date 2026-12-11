@@ -1,5 +1,5 @@
 // Coquille de l'app en cache (hors ligne) ; données toujours demandées au réseau d'abord.
-const SHELL = 'regwatch-shell-v20';
+const SHELL = 'regwatch-shell-v21';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

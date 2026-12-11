@@ -147,6 +147,12 @@ def update_news() -> tuple[list[dict], dict]:
         ai_status = enrich(items, categories, load(CONFIG / "ai.json", {}))
     except Exception as exc:  # l'IA ne doit jamais bloquer la collecte
         ai_status = {"active": False, "reason": f"erreur : {str(exc)[:160]}"}
+    try:
+        from ai import group
+        dup, dup_status = group(items, load(CONFIG / "ai.json", {}), load(OUT / "news.json", {}).get("dups", {}))
+    except Exception as exc:  # le regroupement ne doit jamais bloquer la collecte
+        dup, dup_status = load(OUT / "news.json", {}).get("dups", {}), {"error": str(exc)[:160]}
+    ai_status["dups"] = dup_status
     valid = {c["id"] for c in categories} | {"other"}
     for i in items:  # l'analyse IA, quand elle existe, remplace le classement par mots-clés
         if i.get("ai"):
@@ -158,6 +164,7 @@ def update_news() -> tuple[list[dict], dict]:
         "categories": [{"id": c["id"], "label": c["label"]} for c in categories]
                       + [{"id": "other", "label": "Autres"}],
         "dossiers": cfg.get("dossiers", []),
+        "dups": dup,
         "items": items,
     })
     return [s for _, s in results], ai_status

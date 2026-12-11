@@ -17,6 +17,21 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } c
 const ui = {rsView: 'feed', rsF: 'all', cmap: 'world', nZone: 'all', nCat: 'all', q: '', limit: PAGE, mZone: 'all', mCat: 'all', open: null, newCount: 0, fCat: 'all', fOpen: null};
 let news = {items: [], zones: {}, categories: []}, markets = {items: [], categories: {}}, funds = {items: [], categories: {}}, status = null, cal = {days: []}, rates = {items: [], fx: []}, crypto = {items: []}, comps = {indices: []}, macro = null, research = null, fcs = {fc: []};
 
+let GRP = {}, NEWS = {};
+// Doublons : une même annonce reprise par plusieurs sources n'apparaît qu'une fois, les autres liens dessous.
+const fam = id => GRP[id]?.ids || [id];
+function collapse(list) {
+  const inList = new Set(list.map(i => i.id)), done = new Set(), out = [];
+  for (const i of list) {
+    const g = GRP[i.id];
+    if (!g) { out.push(i); continue; }
+    if (done.has(g.lead)) continue;
+    done.add(g.lead);
+    const r = inList.has(g.lead) ? NEWS[g.lead] : i, mem = g.ids.map(x => NEWS[x]);
+    out.push({...r, _g: g, _d: mem.reduce((m, x) => x.d > m ? x.d : m, r.d), _p: Math.max(...mem.map(prioOf))});
+  }
+  return out.sort((a, b) => (b._d || b.d).localeCompare(a._d || a.d));
+}
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
 
@@ -38,6 +53,8 @@ async function load() {
   if (cp.status === 'fulfilled') comps = cp.value;
   if (f.status === 'fulfilled') funds = f.value;
   if (n.status === 'fulfilled') news = n.value;
+  GRP = {}; NEWS = Object.fromEntries(news.items.map(i => [i.id, i]));
+  for (const g of news.dups?.groups || []) { const ids = g.ids.filter(x => NEWS[x]); if (ids.length > 1) for (const x of ids) GRP[x] = {...g, ids}; }
   if (m.status === 'fulfilled') markets = m.value;
   if (s.status === 'fulfilled') status = s.value;
   if (!st.zones) st.zones = Object.keys(news.zones || {});
@@ -45,7 +62,7 @@ async function load() {
   if (st.autoSeen0) for (const i of news.items) if (i.ai && i.ai.p === 0 && !st.read[i.id]) st.read[i.id] = Date.now();
   persist();
   const since = st.lastSeen;
-  ui.newCount = since ? news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id]).length : 0;
+  ui.newCount = since ? collapse(news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id])).length : 0;
   $('#refresh').classList.remove('spin');
   render();
 }
@@ -94,13 +111,14 @@ function newsFiltered(ignoreCat) {
   const q = ui.q.trim().toLowerCase();
   const saved = st.mode === 'saved';
   const src = saved ? Object.values(st.saved).sort((a, b) => (b.d || '').localeCompare(a.d || '')) : news.items;
-  return src.filter(i =>
+  const res = src.filter(i =>
     zoneOn(i.z) &&
     (ui.nZone === 'all' || i.z === ui.nZone) &&
     (ignoreCat || ui.nCat === 'all' || i.c.includes(ui.nCat)) &&
     (saved || !i.c.every(c => st.hiddenCats.includes(c))) &&
     (st.mode === 'all' || saved || (st.mode === 'unread' ? !st.read[i.id] : st.mode === 'prio' ? isPrio(i) : i.ty === st.mode)) &&
     (!q || (i.t + ' ' + i.s + ' ' + (i.ai ? i.ai.s : '') + ' ' + i.sn).toLowerCase().includes(q)));
+  return saved ? res : collapse(res);
 }
 const PROC = {confirmation: 'Confirmation', reporting: 'Reporting', marges: 'Marges', reglement: 'Règlement', collateral: 'Collatéral', valorisation: 'Valorisation', liquidite: 'Liquidité', kyc: 'KYC / LBC'};
 const fmtDay = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-CH', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
@@ -110,7 +128,15 @@ const actHTML = i => {
   const inReg = st.regNews[i.id];
   return `<div class="act">${a.a ? `<p>→ ${esc(a.a)}</p>` : ''}<div class="act-t">${a.p >= 2 ? `<button class="regbtn${inReg ? ' on' : ''}" data-regnews="${esc(i.id)}">${inReg ? '✓ Au registre' : '+ Registre'}</button>` : ''}${a.e ? `<span class="eff">Effet : ${esc(fmtDay(a.e))}</span>` : ''}${(a.pr || []).map(p => `<span class="proc">${esc(PROC[p] || p)}</span>`).join('')}</div></div>`;
 };
-const prioOf = i => i.ai ? i.ai.p : (i.c.some(c => FOCUS.includes(c)) ? 2 : 1);
+const prioOf = i => i._p != null ? i._p : i.ai ? i.ai.p : (i.c.some(c => FOCUS.includes(c)) ? 2 : 1);
+function dupsHTML(i) {
+  const g = i._g || GRP[i.id];
+  if (!g) return '';
+  const others = g.ids.filter(x => x !== i.id && NEWS[x]).map(x => NEWS[x]);
+  if (!others.length) return '';
+  return `<details class="dups"><summary>📰 ${others.length} autre${others.length > 1 ? 's' : ''} source${others.length > 1 ? 's' : ''}${g.sujet ? ` · <b>${esc(g.sujet)}</b>` : ''}</summary>
+    ${others.map(o => `<a href="${esc(o.u)}" target="_blank" rel="noopener" data-id="${esc(o.id)}" class="dup"><span>${esc(o.sn)} · ${esc(rel(o.d))}</span>${esc(o.t)}</a>`).join('')}</details>`;
+}
 function itemHTML(i) {
   const read = st.read[i.id], saved = st.saved[i.id];
   return `<div class="swipe" data-sw="${esc(i.id)}"><div class="sw-bg"><span class="sw-l">⭐ À lire</span><span class="sw-r">✓ Vu</span></div><a class="item lv${prioOf(i)}${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
@@ -121,12 +147,12 @@ function itemHTML(i) {
     ${actHTML(i)}
     <div class="tags">${i.c.filter(c => c !== 'other').map(c => `<span class="tag">${esc(catLabel(c))}</span>`).join('')}</div>
     <button class="star${saved ? ' on' : ''}" data-star="${esc(i.id)}" aria-label="${saved ? 'Retirer des suivis' : 'Suivre'}">${starSVG}</button>
-    ${read ? '' : `<button class="seen" data-seen="${esc(i.id)}" aria-label="Marquer comme vu">✓</button>`}</a></div>`;
+    ${read ? '' : `<button class="seen" data-seen="${esc(i.id)}" aria-label="Marquer comme vu">✓</button>`}</a></div>${dupsHTML(i)}`;
 }
 function grouped(items) {
   let last = '', out = '';
   for (const i of items) {
-    const d = dayLabel(i.d);
+    const d = dayLabel(i._d || i.d);
     if (d !== last) { out += `<p class="day">${esc(d)}</p>`; last = d; }
     out += itemHTML(i);
   }
@@ -624,7 +650,7 @@ function render() {
 
 /* ---------- Aujourd'hui ---------- */
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const hotNews = () => news.items.filter(i => zoneOn(i.z) && i.ai?.p === 3 && !st.read[i.id] && Date.now() - new Date(i.d) < 14 * 864e5);
+const hotNews = () => collapse(news.items.filter(i => zoneOn(i.z) && i.ai?.p === 3 && !st.read[i.id] && Date.now() - new Date(i.d) < 14 * 864e5));
 function signals() {
   const out = [], M = macro;
   if (!M) return out;
@@ -660,7 +686,7 @@ function renderToday() {
     : `<p class="cal-e">${EVL[e.k] || '•'} ${e.who ? `<b>${esc(e.who)}</b> ` : e.k === 'eco' && e.ccy ? `<b>${esc(e.ccy)}</b> ` : ''}${e.h ? `<span class="cal-h">${esc(e.h)}</span> ` : ''}${esc(e.t)}${e.dossier ? ` <small>(${esc(e.dossier)})</small>` : ''}</p>`;
   const evBlock = (lab, iso) => { const ev = dayEv(iso); return `<div class="td-d"><b>${lab}</b><small>${esc(new Date(iso + 'T12:00:00').toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long'}))}</small>${ev.length ? ev.map(evLine).join('') : '<p class="cal-e muted">Rien de majeur.</p>'}</div>`; };
   const sig = signals();
-  const hot = hotNews().sort((a, b) => b.d.localeCompare(a.d));
+  const hot = hotNews();
   const F = [...(fcs.fc || [])].sort((a, b) => b.d0.localeCompare(a.d0)).slice(0, 3);
   $('#today').innerHTML = `
     <p class="grp">Agenda</p>${cal.days?.length ? `<div class="td">${evBlock("Aujourd'hui", t0)}${evBlock(nx.getDay() === 1 && now.getDay() >= 5 ? 'Lundi' : 'Demain', t1)}</div>` : '<p class="empty">Calendrier disponible après la prochaine collecte.</p>'}
@@ -737,14 +763,16 @@ function renderResearch() {
 /* ---------- vu / à lire, annulation ---------- */
 let undoTimer;
 function act(ids, kind) {
+  const orig = new Set(ids);
+  ids = [...new Set(ids.flatMap(fam))];  // vu : toute la famille de doublons ; à lire : la seule publication choisie
   const prev = ids.map(id => ({id, r: st.read[id], s: st.saved[id]}));
   for (const id of ids) {
     st.read[id] = Date.now();
-    if (kind === 'save') st.saved[id] = news.items.find(i => i.id === id) || st.saved[id];
+    if (kind === 'save' && orig.has(id)) st.saved[id] = news.items.find(i => i.id === id) || st.saved[id];
   }
-  ui.newCount = Math.max(0, ui.newCount - ids.length);
+  ui.newCount = Math.max(0, ui.newCount - orig.size);
   persist();
-  const msg = kind === 'save' ? 'Ajoutée à « À lire » (Suivis)' : ids.length > 1 ? `${ids.length} news marquées vues` : 'Marquée vue';
+  const msg = kind === 'save' ? 'Ajoutée à « À lire »' : orig.size > 1 ? `${orig.size} news marquées vues` : 'Marquée vue';
   toast(msg, () => {
     for (const p of prev) {
       if (p.r) st.read[p.id] = p.r; else delete st.read[p.id];
@@ -866,7 +894,7 @@ document.addEventListener('click', e => {
     if (st.saved[d.star]) delete st.saved[d.star]; else st.saved[d.star] = item;
     persist(); render(); return;
   }
-  if (t.matches('a.item')) { st.read[d.id] = Date.now(); persist(); setTimeout(render, 300); return; }
+  if (t.matches('a.item, a.dup')) { for (const x of fam(d.id)) st.read[x] = Date.now(); persist(); setTimeout(render, 300); return; }
   if (d.tab) {
     if (st.tab === 'news' && d.tab !== 'news') { st.lastSeen = news.updated; ui.newCount = 0; }
     st.tab = d.tab; persist(); render(); scrollTo(0, 0); return;

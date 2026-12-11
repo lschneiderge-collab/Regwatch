@@ -323,3 +323,12 @@ body.compact .item .act{display:none}
 .sig-r i{font-style:normal;color:var(--muted);font-size:20px}
 .empty.ok{padding:14px 12px;background:var(--panel2);border-radius:12px;text-align:left;font-size:13.5px}
 #news-mode button{font-size:13px;white-space:nowrap;padding:0 2px}
+/* --- doublons regroupés sous la publication principale --- */
+.swipe:has(+.dups){margin-bottom:0;border-radius:14px 14px 0 0}
+.dups{background:var(--panel2);border-top:1px dashed var(--line);border-radius:0 0 14px 14px;margin:0 0 8px;padding:8px 14px;font-size:13px}
+.dups summary{cursor:pointer;color:var(--muted);list-style:none}
+.dups summary::-webkit-details-marker{display:none}
+.dups summary b{color:var(--ink);font-weight:600}
+.dups[open] summary{margin-bottom:4px}
+.dup{display:block;padding:7px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;line-height:1.35}
+.dup span{display:block;font-size:11.5px;color:var(--muted)}

@@ -12,6 +12,7 @@ ANTHROPIC_API_KEY existe et que config/ai.json le demande.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -81,7 +82,8 @@ def _parse(text: str) -> list[dict]:
     if not text.startswith("{"):  # certains modèles entourent le JSON de ```json … ```
         m = re.search(r"\{.*\}", text, re.S)
         text = m.group(0) if m else text
-    return json.loads(text)["items"]
+    obj = json.loads(text)
+    return obj["items"] if "items" in obj else [obj]
 
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -274,3 +276,112 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
     if stopped:
         status["stopped"] = stopped
     return status
+
+
+# ---------- regroupement des doublons : même annonce reprise par plusieurs sources ----------
+GROUP_SYSTEM = """Tu reçois une liste JSON de publications réglementaires et financières (id, date, source, titre, résumé), en plusieurs langues.
+Regroupe celles qui rapportent LE MÊME événement précis : la même décision, la même publication officielle, la même sanction, la même consultation, annoncée par le régulateur et/ou reprise par la presse, dans n'importe quelle langue.
+Ne regroupe PAS deux publications qui partagent seulement un thème (deux textes différents sur EMIR, deux décisions différentes de la CFTC, une décision et une analyse générale du même sujet publiée des semaines plus tard).
+En cas de doute, ne regroupe pas.
+Pour chaque groupe d'au moins 2 publications, donne "ids" (les id du groupe) et "sujet" (intitulé court et factuel en français, 12 mots maximum, ex. « BNS : taux directeur maintenu à 0 % »).
+Chaque id apparaît dans un seul groupe au plus. Les publications sans doublon n'apparaissent pas.
+Réponds uniquement avec un objet JSON {"groups": [{"ids": [...], "sujet": "..."}]}."""
+
+GROUP_SCHEMA = {
+    "type": "object",
+    "properties": {"groups": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"ids": {"type": "array", "items": {"type": "string"}}, "sujet": {"type": "string"}},
+        "required": ["ids", "sujet"], "additionalProperties": False}}},
+    "required": ["groups"], "additionalProperties": False,
+}
+GROUP_DAYS, GROUP_MAX, GROUP_SPAN = 21, 260, 10  # fenêtre, nombre de publications envoyées, écart de dates max (jours)
+_STOP = set("the a an of to and for in on with by from at as is are its des les une un de du la le et en au aux pour sur par dans avec est sa son ses".split())
+
+
+def _words(t: str) -> set[str]:
+    t = re.sub(r"\s+[-|]\s+[^-|]{2,60}$", "", t)  # « - Reuters », « | Norton Rose »
+    return {w for w in re.findall(r"[a-zà-ÿ0-9]+", t.lower()) if len(w) > 2 and w not in _STOP}
+
+
+def _lexical(cands: list[dict]) -> list[list[str]]:
+    """Titres presque identiques (même article repris), sans IA."""
+    num = lambda t: set(re.findall(r"\d+", re.sub(r"\s+[-|]\s+[^-|]{2,60}$", "", t)))
+    out, ws = [], [(i, _words(i["t"]), num(i["t"])) for i in cands]
+    for k, (a, wa, na) in enumerate(ws):
+        for b, wb, nb in ws[k + 1:]:
+            # nombres différents (« alerte du 1er » / « du 2 », « PS20/26 » / « PS21/26 ») : textes distincts
+            if len(wa) >= 4 and len(wb) >= 4 and na == nb and len(wa & wb) / len(wa | wb) >= 0.7:
+                out.append([a["id"], b["id"]])
+    return out
+
+
+def _day(i: dict) -> datetime:
+    return datetime.fromisoformat(i["d"][:10])
+
+
+def group(items: list[dict], cfg: dict, old: dict) -> tuple[dict, dict]:
+    """Regroupe les doublons. Renvoie ({"sig", "groups": [{"lead", "ids", "sujet"}]}, statut).
+    old = regroupement précédent, réutilisé tel quel si les publications candidates n'ont pas changé ou si l'IA échoue."""
+    by_id = {i["id"]: i for i in items}
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=GROUP_DAYS)).isoformat()
+    cands = [i for i in items if i["d"] >= cutoff and (i.get("ai") or {}).get("p", 1) >= 1][:GROUP_MAX]
+    sig = hashlib.sha1("|".join(sorted(i["id"] for i in cands)).encode()).hexdigest()[:16]
+    status = {"candidates": len(cands)}
+    ai_groups = None
+    if old.get("sig") == sig:
+        ai_groups = old.get("raw", [])
+        status["cached"] = True
+    else:
+        provider = {"anthropic": AnthropicAPI}.get(cfg.get("provider"), Gemini)(cfg)
+        missing = provider.available()
+        if not missing and cands:
+            payload = [{"id": i["id"], "date": i["d"][:10], "source": i["sn"], "titre": i["t"][:200],
+                        "resume": ((i.get("ai") or {}).get("s") or i["s"])[:240]} for i in cands]
+            try:
+                res, _ = provider.ask(GROUP_SYSTEM, json.dumps(payload, ensure_ascii=False), GROUP_SCHEMA)
+                raw = res[0].get("groups", []) if res and isinstance(res[0], dict) else []
+                ai_groups = [{"ids": [str(x) for x in g.get("ids", [])], "sujet": str(g.get("sujet", "")).strip()[:120]}
+                             for g in raw if isinstance(g, dict)]
+            except Exception as exc:  # IA indisponible : on garde le regroupement précédent
+                status["error"] = str(exc)[:200]
+        else:
+            status["error"] = missing or "aucune publication"
+        if ai_groups is None:
+            ai_groups = old.get("raw", [])
+            sig = old.get("sig")  # on retentera au prochain passage
+
+    # union des groupes IA et des titres presque identiques ; contrôle des dates
+    parent: dict[str, str] = {}
+    def find(x):
+        while parent.get(x, x) != x:
+            x = parent[x]
+        return x
+    sujets: dict[str, str] = {}
+    for ids in [g["ids"] for g in ai_groups] + _lexical(cands):
+        ids = [x for x in dict.fromkeys(ids) if x in by_id]
+        if len(ids) < 2:
+            continue
+        d0 = min(_day(by_id[x]) for x in ids)
+        ids = [x for x in ids if (_day(by_id[x]) - d0).days <= GROUP_SPAN]
+        for x in ids[1:]:
+            parent[find(x)] = find(ids[0])
+    for g in ai_groups:
+        for x in g["ids"]:
+            if x in by_id and g.get("sujet"):
+                sujets.setdefault(x, g["sujet"])
+    clusters: dict[str, list[str]] = {}
+    for x in list(parent):
+        clusters.setdefault(find(x), []).append(x)
+    for r in list(clusters):
+        if r not in clusters[r]:
+            clusters[r].append(r)
+    groups = []
+    for ids in clusters.values():
+        mem = [by_id[x] for x in ids]
+        # tête de groupe : source officielle, puis priorité la plus haute, puis la plus ancienne (l'original)
+        lead = min(mem, key=lambda i: (i["ty"] != "official", -(i.get("ai") or {}).get("p", 0), i["d"]))
+        sujet = next((sujets[x] for x in ids if x in sujets), "")
+        groups.append({"lead": lead["id"], "ids": sorted(ids, key=lambda x: by_id[x]["d"]), "sujet": sujet})
+    status.update(groups=len(groups), merged=sum(len(g["ids"]) - 1 for g in groups))
+    return {"sig": sig, "groups": groups, "raw": ai_groups}, status

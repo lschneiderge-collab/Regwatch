@@ -57,6 +57,10 @@ Le filtre **Priorité** de la Veille affiche les publications notées 2 ou 3.
 - GitHub Models, utilisé au départ, a été fermé par GitHub le 30 juillet 2026.
 - **Option payante** : `"provider": "anthropic"` dans `config/ai.json`, avec le secret `ANTHROPIC_API_KEY`.
 
+## Doublons
+
+Une même annonce reprise par plusieurs sources (régulateur, presse, autres langues) n'apparaît qu'une fois : la publication principale (source officielle d'abord, sinon la plus prioritaire, sinon la plus ancienne) avec dessous « N autres sources » et leurs liens. Regroupement par l'IA (un appel par collecte, seulement si la liste a changé, sur 21 jours) complété par la détection des titres presque identiques ; résultat dans `docs/data/news.json` (`dups`). Marquer vue la publication principale marque vues toutes ses reprises.
+
 ## Opérations FX / dérivés
 
 - **Agenda** (onglet) : places fermées sur 60 jours par devise (20 majeures et 16 non livrables), dates IMM, fins de mois et de trimestre, rolls CDS, jalons des dossiers. Calendriers issus de la bibliothèque `holidays` (calendriers de bourse ou de pays) : approximation, le calendrier CLS ou celui de la banque fait foi.
