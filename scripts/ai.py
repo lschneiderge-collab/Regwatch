@@ -282,6 +282,8 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
 GROUP_SYSTEM = """Tu reçois une liste JSON de publications réglementaires et financières (id, date, source, titre, résumé), en plusieurs langues.
 Regroupe celles qui rapportent LE MÊME événement précis : la même décision, la même publication officielle, la même sanction, la même consultation, annoncée par le régulateur et/ou reprise par la presse, dans n'importe quelle langue.
 Ne regroupe PAS deux publications qui partagent seulement un thème (deux textes différents sur EMIR, deux décisions différentes de la CFTC, une décision et une analyse générale du même sujet publiée des semaines plus tard).
+Ne regroupe jamais les lettres d'information, revues de presse ou récapitulatifs qui couvrent plusieurs sujets (« Newsletter », « Weekly », « Just the FACTs »…) : laisse-les seuls.
+Deux publications d'autorités différentes (ex. FCA et ESMA) ne vont ensemble que s'il s'agit d'un communiqué conjoint.
 En cas de doute, ne regroupe pas.
 Pour chaque groupe d'au moins 2 publications, donne "ids" (les id du groupe) et "sujet" (intitulé court et factuel en français, 12 mots maximum, ex. « BNS : taux directeur maintenu à 0 % »).
 Chaque id apparaît dans un seul groupe au plus. Les publications sans doublon n'apparaissent pas.
@@ -295,7 +297,8 @@ GROUP_SCHEMA = {
         "required": ["ids", "sujet"], "additionalProperties": False}}},
     "required": ["groups"], "additionalProperties": False,
 }
-GROUP_DAYS, GROUP_MAX, GROUP_SPAN = 21, 260, 10  # fenêtre, nombre de publications envoyées, écart de dates max (jours)
+GROUP_DAYS, GROUP_MAX, GROUP_SPAN, GROUP_V = 21, 260, 10, 2  # fenêtre, nombre de publications envoyées, écart de dates max (jours)
+NEWSLETTER = re.compile(r"newsletter|weekly|daily brief|just the facts|revue de presse|roundup|round-up|digest", re.I)
 _STOP = set("the a an of to and for in on with by from at as is are its des les une un de du la le et en au aux pour sur par dans avec est sa son ses".split())
 
 
@@ -326,7 +329,7 @@ def group(items: list[dict], cfg: dict, old: dict) -> tuple[dict, dict]:
     by_id = {i["id"]: i for i in items}
     cutoff = (datetime.now(timezone.utc) - timedelta(days=GROUP_DAYS)).isoformat()
     cands = [i for i in items if i["d"] >= cutoff and (i.get("ai") or {}).get("p", 1) >= 1][:GROUP_MAX]
-    sig = hashlib.sha1("|".join(sorted(i["id"] for i in cands)).encode()).hexdigest()[:16]
+    sig = hashlib.sha1((f"v{GROUP_V}|" + "|".join(sorted(i["id"] for i in cands))).encode()).hexdigest()[:16]
     status = {"candidates": len(cands)}
     ai_groups = None
     if old.get("sig") == sig:
@@ -359,7 +362,10 @@ def group(items: list[dict], cfg: dict, old: dict) -> tuple[dict, dict]:
         return x
     sujets: dict[str, str] = {}
     for ids in [g["ids"] for g in ai_groups] + _lexical(cands):
-        ids = [x for x in dict.fromkeys(ids) if x in by_id]
+        ids = [x for x in dict.fromkeys(ids) if x in by_id and not NEWSLETTER.search(by_id[x]["t"])]
+        # deux sources officielles différentes : textes distincts (sauf communiqué conjoint, qu'on préfère laisser séparé)
+        if len({by_id[x]["sn"] for x in ids if by_id[x]["ty"] == "official"}) > 1:
+            continue
         if len(ids) < 2:
             continue
         d0 = min(_day(by_id[x]) for x in ids)
