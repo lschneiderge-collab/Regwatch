@@ -16,6 +16,8 @@ from urllib.parse import quote_plus
 import feedparser
 import requests
 
+import gnews
+
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15"}
 NOW = datetime.now(timezone.utc)
 
@@ -54,7 +56,7 @@ def _clean(s: str, n: int) -> str:
 
 
 def _entries(url: str) -> list:
-    r = requests.get(url, headers=UA, timeout=25)
+    r = (gnews.get if gnews.is_gn(url) else requests.get)(url, headers=UA, timeout=25)
     r.raise_for_status()
     f = feedparser.parse(r.content)
     if not f.entries:

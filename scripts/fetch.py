@@ -23,6 +23,8 @@ from pathlib import Path
 import feedparser
 import requests
 
+import gnews
+
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "config"
 OUT = ROOT / "docs" / "data"
@@ -68,7 +70,7 @@ def entry_date(e) -> datetime | None:
 def fetch_feed(src: dict, categories: list[dict]):
     started = time.time()
     try:
-        r = requests.get(src["url"], headers={"User-Agent": UA}, timeout=25)
+        r = (gnews.get if gnews.is_gn(src["url"]) else requests.get)(src["url"], headers={"User-Agent": UA}, timeout=25)
         r.raise_for_status()
         feed = feedparser.parse(r.content)
         if feed.bozo and not feed.entries:
@@ -112,7 +114,9 @@ def update_news() -> tuple[list[dict], dict]:
     cfg = load(CONFIG / "sources.json", {})
     categories = cfg["categories"]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda s: fetch_feed(s, categories), cfg["sources"]))
+        # sources directes d'abord (en parallèle) ; Google News passe une requête à la fois (voir gnews.py)
+        order = sorted(cfg["sources"], key=lambda x: gnews.is_gn(x["url"]))
+        results = list(pool.map(lambda s: fetch_feed(s, categories), order))
 
     old = load(OUT / "news.json", {}).get("items", [])
     # Analyses IA déjà payées : on les garde même si l'article revient sous un autre id.
@@ -396,6 +400,18 @@ def main() -> int:
         save(OUT / "notify_state.json", state)
     except Exception as exc:
         notify_status = {"active": False, "reason": f"erreur : {str(exc)[:140]}"}
+    # nombre d'échecs d'affilée et dernier succès : distinguer un raté passager d'une source morte
+    prev = {f["id"]: f for f in load(OUT / "status.json", {}).get("feeds", [])}
+    prev_upd = load(OUT / "status.json", {}).get("updated")
+    for f in feeds:
+        p = prev.get(f["id"], {})
+        if f["ok"]:
+            f["last_ok"], f["fails"] = NOW.isoformat(timespec="minutes"), 0
+        else:
+            f["fails"] = p.get("fails", 0 if p.get("ok", True) else 1) + 1
+            last = p.get("last_ok") or (prev_upd if p.get("ok") else None)
+            if last:
+                f["last_ok"] = last
     save(OUT / "status.json", {"updated": NOW.isoformat(timespec="minutes"),
                                "feeds": feeds, "markets": markets, "funds": funds,
                                "ai": ai_status, "calendar": cal_status, "rates": rates_status, "crypto": crypto_status, "components": comp_status, "macro": macro_status, "research": research_status,

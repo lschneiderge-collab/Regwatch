@@ -178,8 +178,10 @@ function renderNews() {
   const list = newsFiltered(false);
   const unread = list.filter(i => !st.read[i.id]).length;
   document.body.classList.toggle('compact', !!st.compact);
-  const bad = status ? status.feeds.filter(f => !f.ok) : [];
-  $('#src-health').innerHTML = bad.length ? `<button class="health" data-tab="settings">⚠ ${bad.length} source${bad.length > 1 ? 's' : ''} en échec : ${esc(bad.slice(0, 3).map(f => f.name).join(', '))}${bad.length > 3 ? '…' : ''}</button>` : '';
+  // Alerte seulement pour une panne durable (3 passages d'affilée, ≈ 6 h) ; un raté passager reste discret.
+  const ko = status ? status.feeds.filter(f => !f.ok) : [], bad = ko.filter(f => (f.fails || 1) >= 3), soft = ko.length - bad.length;
+  $('#src-health').innerHTML = bad.length ? `<button class="health" data-tab="settings">⚠ ${bad.length} source${bad.length > 1 ? 's' : ''} en panne depuis plus de 6 h : ${esc(bad.slice(0, 3).map(f => f.name).join(', '))}${bad.length > 3 ? '…' : ''}</button>`
+    : soft ? `<button class="health soft" data-tab="settings">${soft} source${soft > 1 ? 's' : ''} non lue${soft > 1 ? 's' : ''} au dernier passage (raté passager, articles déjà collectés conservés)</button>` : '';
   $('#news-tools').innerHTML = `<button class="tool main" id="triage-open"${unread ? '' : ' disabled'}>⚡ Tri rapide<span class="n">${unread}</span></button>
     <button class="tool${st.compact ? ' on' : ''}" id="compact">${st.compact ? '☰ Détaillé' : '≡ Compact'}</button>`;
   $('#news-list').innerHTML = !news.items.length
@@ -631,8 +633,9 @@ function renderSettings() {
     const rs = status.rates || {}, cs = status.calendar || {};
     $('#ops-status').textContent = `Taux officiels : ${rs.ok ? rs.n + ' séries' : 'indisponibles'}${rs.failed?.length ? ' · échecs : ' + rs.failed.join(' ; ') : ''} · calendrier : ${cs.ok ? cs.n + ' jours avec événements' : 'indisponible'}`;
     $('#src-summary').textContent = `${ok} flux sur ${status.feeds.length} fonctionnent · marchés : ${m.ok ? m.n + ' instruments' : 'erreur'} · fonds : ${status.funds?.ok ? status.funds.n : 'erreur'} · vérifié ${rel(status.updated)}`;
-    $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok).map(f =>
-      `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(f.err)}</small></span><span class="${f.ok ? 'ok' : 'ko'}">${f.ok ? 'OK' : 'Échec'}</span></div>`).join('');
+    const why = f => /429|503|Too Many|Service Unavailable|bloque temporairement/.test(f.err || '') ? 'Google News limite les requêtes (blocage temporaire, rien à régler)' : f.err;
+    $('#set-sources').innerHTML = [...status.feeds].sort((a, b) => a.ok - b.ok || (b.fails || 0) - (a.fails || 0)).map(f =>
+      `<div class="tg"><span>${esc(f.name)}<small>${esc(f.zone)} · ${f.ok ? esc(f.n + ' éléments') : esc(why(f)) + ` · ${f.fails > 1 ? f.fails + ' passages d’affilée' : '1 passage'}${f.last_ok ? ' · dernier succès ' + esc(rel(f.last_ok)) : ''}`}</small></span><span class="${f.ok ? 'ok' : (f.fails || 1) >= 3 ? 'ko' : 'warn'}">${f.ok ? 'OK' : (f.fails || 1) >= 3 ? 'Panne' : 'Raté'}</span></div>`).join('');
   } else $('#src-summary').textContent = 'État des sources disponible après la première collecte.';
 }
 
