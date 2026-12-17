@@ -143,21 +143,6 @@
       ]
     },
     {
-      "id": "monex",
-      "n": "Monex",
-      "site": "https://www.monexeurope.com",
-      "feeds": [],
-      "gn": "site:monexeurope.com OR site:monexusa.com",
-      "aliases": [
-        "Monex Europe",
-        "Monex USA",
-        "Monex"
-      ],
-      "own": [
-        "Monex"
-      ]
-    },
-    {
       "id": "zkb",
       "n": "Zürcher Kantonalbank",
       "site": "https://www.zkb.ch/de/blog.html",
