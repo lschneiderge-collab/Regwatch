@@ -37,6 +37,10 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - name: Collecte géopolitique (GeoIntel)
+        run: python scripts/geo.py
+        continue-on-error: true   # une panne ici ne bloque pas RegWatch
+        timeout-minutes: 8
       - name: Enregistrer les données
         run: |
           git config user.name "regwatch-bot"
