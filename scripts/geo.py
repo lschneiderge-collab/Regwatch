@@ -280,26 +280,37 @@ Pour chaque événement, rends :
 - "lieu" : numéro du lieu où LES FAITS se déroulent. Pour des sanctions, le pays visé. Pour une déclaration, le lieu dont elle parle, pas celui de l'orateur ni du siège de l'organisation. Exemples : « Genève : le CICR condamne une frappe sur Kyiv » se passe à Kyiv ; « Washington envisage une intervention à Cuba » se passe à Cuba. Mets -1 si aucun lieu proposé ne convient. Entre une ville et son pays, choisis la ville seulement si les titres ou l'évidence la désignent.
 - "pays" : code ISO à 2 lettres du pays où les faits se déroulent, cohérent avec "lieu". Chaîne vide si les titres ne permettent pas de le savoir.
 - "certain" : vrai si les titres suffisent à établir ce pays, faux si tu le supposes.
-- "titre" : le fait principal en français, 14 mots maximum, factuel, tiré des seuls "titres_lies", sans rien ajouter. Garde le conditionnel ou l'attribution quand le fait est allégué.
+- "titre_fr" : le fait principal, TOUJOURS rédigé en français même si les titres sont en anglais, 14 mots maximum, factuel, tiré des seuls "titres_lies", sans rien ajouter. Garde le conditionnel ou l'attribution quand le fait est allégué.
 Réponds uniquement avec un objet JSON {"items": [...]}, un élément par événement."""
 AI_CATS = ["conflict", "terror", "unrest", "posture", "sanctions", "cyber"]
 _props = {"id": {"type": "string"}, "titres_lies": {"type": "array", "items": {"type": "integer"}}, "pertinent": {"type": "boolean"}, "categorie": {"type": "string", "enum": AI_CATS},
-          "lieu": {"type": "integer"}, "pays": {"type": "string"}, "certain": {"type": "boolean"}, "titre": {"type": "string"}}
+          "lieu": {"type": "integer"}, "pays": {"type": "string"}, "certain": {"type": "boolean"}, "titre_fr": {"type": "string"}}
 AI_SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "items": {
     "type": "object", "properties": _props, "required": list(_props), "additionalProperties": False}}},
     "required": ["items"], "additionalProperties": False}
 
 
+def untranslated(title: str, i: dict) -> bool:
+    """Vrai si le titre recopie l'anglais des articles au lieu de le traduire."""
+    words = re.findall(r"[a-z]{3,}", title.lower())
+    source = set(re.findall(r"[a-z]{3,}", " ".join(a["t"] for a in i["a"]).lower()))
+    return len(words) > 3 and sum(w in source for w in words) / len(words) > .7
+
+
 def verdict(r: dict, i: dict, cands: list[list]) -> dict | None:
     """Traduit la réponse de l'IA en correction ; None si elle est inexploitable."""
-    title, cc, k = r.get("titre"), str(r.get("pays") or "").strip().upper(), r.get("lieu")
+    title, cc, k = r.get("titre_fr"), str(r.get("pays") or "").strip().upper(), r.get("lieu")
     if not isinstance(r.get("pertinent"), bool) or not isinstance(title, str) or not isinstance(k, int):
         return None
     base = {"n": i["n"], "t": re.sub(r"\s+", " ", title).strip()[:200]}
     if not r["pertinent"]:
         return {"r": 0, "why": "hors sujet", **base}
-    if r.get("categorie") not in AI_CATS or not base["t"]:
+    if r.get("categorie") not in AI_CATS:
         return None
+    if not base["t"] or untranslated(base["t"], i):
+        if i.get("tries", 0) < 1:
+            return None   # second essai à la prochaine collecte
+        base["t"] = ""    # puis on garde la correction, avec le titre d'origine
     if not cc:
         return {"r": 0, "why": "lieu inconnu", **base}
     if cc not in CFG["centre"]:
