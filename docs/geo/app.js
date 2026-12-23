@@ -56,6 +56,10 @@ async function load() {
 function corrected(list) {
   const by = new Map(), out = [];
   for (const i of list) {
+    if (i.ai?.r && i.a.some(a => a.x) && i.a.some(a => !a.x)) {   // articles d'un autre fait : relégués, et non comptés quand on les connaît tous
+      i.a.sort((a, b) => (a.x || 0) - (b.x || 0));
+      if (i.n <= i.a.length) { const own = i.a.filter(a => !a.x); i.src = Math.min(i.src, new Set(own.map(a => a.dom)).size); i.dom = [...new Set(own.map(a => a.dom))]; }
+    }
     if (i.ai?.r) { const { r, t, n, ...fix } = i.ai; i.was = [i.place, i.cc, i.cat, i.gt]; Object.assign(i, fix); }
     if (!i.ai?.r) { out.push(i); continue; }
     const k = [i.cat, i.cc, i.lat, i.lon, i.d0.slice(0, 10)].join('|'), o = by.get(k);
@@ -265,7 +269,7 @@ function openOne(id) {
     <div class="acts"><button class="main" data-keep="${esc(id)}">${kept(id) ? 'Retirer du dossier' : 'Garder'}</button><button data-share="${esc(id)}">Partager</button>${i.cc ? `<button data-cc="${esc(i.cc)}">${esc(country(i.cc))}</button>` : ''}</div>
     ${i.ai?.t ? `<p class="lead">${esc(i.ai.t)}</p><p class="hint">Résumé par IA à partir des titres ci-dessous.</p>` : ''}
     <h3>${i.haz ? 'Source' : i.n > i.a.length ? `Articles (${i.a.length} sur ${+i.n})` : 'Articles'}</h3>
-    ${i.a.map(a => `<a class="card" href="${link(a.u)}" target="_blank" rel="noopener"><span class="h"><b>${esc(a.dom)}</b><time>${ago(a.d)}</time></span><span class="t">${esc(a.t)}</span></a>`).join('')}
+    ${i.a.map(a => `<a class="card" href="${link(a.u)}" target="_blank" rel="noopener"><span class="h"><b>${esc(a.dom)}</b><time>${a.x ? 'autre fait · ' : ''}${ago(a.d)}</time></span><span class="t">${esc(a.t)}</span></a>`).join('')}
     <h3>Vérifier par toi-même</h3>
     <div class="acts">
       <a href="https://browser.dataspace.copernicus.eu/?zoom=12&lat=${la}&lng=${lo}&fromTime=${from}T00:00:00.000Z&toTime=${to}T23:59:59.999Z" target="_blank" rel="noopener">Satellite récent</a>
