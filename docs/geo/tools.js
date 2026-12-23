@@ -1,6 +1,6 @@
 'use strict';
 /* Catalogue d'outils. Une ligne = un outil :
-   n nom · d description · u page d'accueil · q adresse préremplie ({q} = valeur, {s} = valeur-avec-tirets, {n} = chiffres seuls)
+   n nom · d description · u page d'accueil · q adresse préremplie ({q} = valeur, {s} = valeur-avec-tirets, {n} = chiffres seuls, {a} = lettres et chiffres seuls)
    t étiquette (restriction à connaître). Sans « q », la valeur est copiée et le site s'ouvre : il reste à coller. */
 const TOOLS = {
   image: [
@@ -70,6 +70,24 @@ const TOOLS = {
     { n: 'OpenCorporates', d: 'Registres d\'entreprises du monde entier', u: 'https://opencorporates.com/', q: 'https://opencorporates.com/companies?q={q}' },
     { n: 'ICIJ Offshore Leaks', d: 'Panama, Paradise, Pandora Papers', u: 'https://offshoreleaks.icij.org/', q: 'https://offshoreleaks.icij.org/search?q={q}' },
     { n: 'Google, documents', d: 'Le nom dans des PDF, Word et Excel', u: 'https://www.google.com/', q: 'https://www.google.com/search?q=%22{q}%22+(filetype:pdf+OR+filetype:docx+OR+filetype:xlsx)' }
+  ],
+  plane: [
+    { n: 'Flightradar24', d: 'Fiche et vols récents, par immatriculation', u: 'https://www.flightradar24.com/', q: 'https://www.flightradar24.com/data/aircraft/{q}' },
+    { n: 'FlightAware', d: 'Par immatriculation ou numéro de vol', u: 'https://www.flightaware.com/', q: 'https://www.flightaware.com/live/flight/{a}' },
+    { n: 'ADS-B Exchange', d: 'Carte non filtrée, avec des vols militaires et privés', u: 'https://globe.adsbexchange.com/' }
+  ],
+  ship: [
+    { n: 'VesselFinder', d: 'Fiche et position, par nom', u: 'https://www.vesselfinder.com/', q: 'https://www.vesselfinder.com/vessels?name={q}' },
+    { n: 'MarineTraffic', d: 'Carte mondiale des navires', u: 'https://www.marinetraffic.com/' },
+    { n: 'Equasis', d: 'Propriétaire, gestionnaire et contrôles', u: 'https://www.equasis.org/', t: 'Compte' },
+    { n: 'Global Fishing Watch', d: 'Pêche, coupures de signal, transbordements', u: 'https://globalfishingwatch.org/map' }
+  ],
+  ground: [
+    { n: 'Copernicus Browser', d: 'Images satellite Sentinel, tous les quelques jours', u: 'https://browser.dataspace.copernicus.eu/' },
+    { n: 'NASA FIRMS', d: 'Incendies et points chauds, presque en direct', u: 'https://firms.modaps.eosdis.nasa.gov/map/' },
+    { n: 'NASA Worldview', d: 'Vue satellite quotidienne : fumée, nuages, crues', u: 'https://worldview.earthdata.nasa.gov/' },
+    { n: 'Liveuamap', d: 'Conflits sur une carte. Recouper chaque point', u: 'https://liveuamap.com/' },
+    { n: 'Boîte à outils Bellingcat', d: 'Catalogue commenté, en anglais', u: 'https://bellingcat.gitbook.io/toolkit' }
   ],
   ip: [
     { n: 'VirusTotal', d: 'Réputation, fichiers et domaines liés', u: 'https://www.virustotal.com/', q: 'https://www.virustotal.com/gui/ip-address/{q}' },

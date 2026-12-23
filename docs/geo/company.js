@@ -83,7 +83,7 @@ async function screen(names) {
 function drawCompany() {
   const v = $('#co-q').value.trim(); vals.co = v;
   if (!v) $('#co-live').innerHTML = '';
-  $('#co-tools').innerHTML = '<h2>Outils externes</h2>' + tools('company', v);
+  $('#co-tools').innerHTML = advLink(v) + '<h2>Outils externes</h2>' + tools('company', v);
 }
 async function checkCompany() {
   const v = $('#co-q').value.trim(), el = $('#co-live'), k = kindOf(v); if (!v) return $('#co-q').focus();
@@ -105,7 +105,7 @@ function openCompany(ref) {
   sheet('Entreprise', ''); $('#sh-body').append(el);
   ({ lei: leiCard, ch: swissCard, fr: frenchCard })[k](el, id);
 }
-const extra = (el, name) => el.insertAdjacentHTML('beforeend', `<h2>Outils externes</h2>${tools('company', name)}`);
+const extra = (el, name) => el.insertAdjacentHTML('beforeend', `${advLink(name)}<h2>Outils externes</h2>${tools('company', name)}`);
 const titled = (el, name) => { if (el.isConnected) $('#sh-title').textContent = name; };
 
 async function leiCard(el, id) {

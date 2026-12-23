@@ -10,7 +10,7 @@ let who = 'user';
 const vals = { user: '', mail: '', phone: '', name: '', tech: '', img: '', co: '' };
 
 function fill(tpl, v) {
-  return tpl.replace('{q}', encodeURIComponent(v)).replace('{raw}', encodeURI(v)).replace('{s}', encodeURIComponent(v.trim().replace(/\s+/g, '-'))).replace('{n}', v.replace(/\D/g, ''));
+  return tpl.replace('{q}', encodeURIComponent(v)).replace('{raw}', encodeURI(v)).replace('{s}', encodeURIComponent(v.trim().replace(/\s+/g, '-'))).replace('{n}', v.replace(/\D/g, '')).replace('{a}', v.replace(/[^a-z\d]/gi, ''));
 }
 function tools(kind, v = '') {
   return TOOLS[kind].map(t => {
@@ -80,7 +80,7 @@ function drawPeople() {
   $('#who-hint').textContent = f.hint;
   $('#who-go').hidden = who === 'phone' || who === 'name';
   $('#pwd').hidden = who !== 'mail';
-  $('#who-tools').innerHTML = (who === 'user' && v ? `<h2>Profils possibles</h2><div class="acts">${Object.entries(PROFILES).map(([n, u]) => `<a href="${esc(fill(u, v))}" target="_blank" rel="noopener noreferrer" data-tool="${n}" data-val="${esc(v)}">${n}</a>`).join('')}</div>` : '') + '<h2>Outils</h2>' + tools(who, v);
+  $('#who-tools').innerHTML = (who === 'user' && v ? `<h2>Profils possibles</h2><div class="acts">${Object.entries(PROFILES).map(([n, u]) => `<a href="${esc(fill(u, v))}" target="_blank" rel="noopener noreferrer" data-tool="${n}" data-val="${esc(v)}">${n}</a>`).join('')}</div>` : '') + (who === 'name' ? advLink(v) : '') + '<h2>Outils</h2>' + tools(who, v);
 }
 const clean = (k, v) => { v = v.trim(); return k === 'user' ? v.replace(/^@/, '').replace(/\s+/g, '') : k === 'mail' ? v.toLowerCase() : v; };
 async function checkPerson() {
@@ -150,6 +150,7 @@ function detect(v) {
 }
 const dns = async (n, t) => ((await json(`https://dns.google/resolve?name=${encodeURIComponent(n)}&type=${t}`))?.Answer || []).filter(a => a.type === { A: 1, NS: 2, MX: 15, TXT: 16, AAAA: 28, PTR: 12 }[t]).map(a => a.data);
 function drawTech() {
+  drawTechMode();
   const [k, v] = detect(vals.tech);
   $('#tech-kind').textContent = k ? `Reconnu : ${KINDS[k]}` : vals.tech.trim() ? 'Format non reconnu.' : 'Accepte une IP, un domaine, un lien, une empreinte MD5, SHA-1 ou SHA-256, une adresse crypto ou des coordonnées.';
   $('#tech-go').hidden = !['ip', 'domain', 'url', 'coord'].includes(k);
@@ -200,7 +201,7 @@ function pin(pos, title) {
   mark.on('click', () => { mark.remove(); mark = null; }); map.setView(pos, 7);
   toast('Toucher le repère pour l\'enlever');
 }
-function toTech(v) { vals.tech = $('#tech-q').value = v; $('#tech-live').innerHTML = ''; S.tab = 'tech'; render(); }
+function toTech(v) { techMode = 'item'; vals.tech = $('#tech-q').value = v; $('#tech-live').innerHTML = ''; S.tab = 'tech'; render(); }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-tool]');
   if (a) {   // le site s'ouvre par le lien lui-même : iOS bloquerait une ouverture par script
@@ -228,8 +229,9 @@ function purge(now) {
   S.day = day; S.log = []; store();
   turn++; asked = ''; photo = null; mark?.remove(); mark = null;
   Object.keys(vals).forEach(k => vals[k] = '');
-  ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q', '#co-q'].forEach(s => $(s).value = '');
+  ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q', '#co-q', '#mv-q'].forEach(s => $(s).value = '');
   ['#who-live', '#tech-live', '#exif', '#pwd-out', '#rev', '#co-live'].forEach(s => $(s).innerHTML = '');
+  $('#adv').reset();
   if ($('#sh-body [data-src]')) closeSheet();   // fiche d'entreprise restée ouverte
   render();
 }

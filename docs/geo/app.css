@@ -126,9 +126,10 @@ a.row{color:inherit;text-decoration:none}
 details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .pin{display:grid;place-items:center}.pin b{width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--accent);border:3px solid var(--panel);box-shadow:0 1px 4px #0006}
 
-#v-watch>label,#item label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:12px}
+#v-watch>label,#item label,.form label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:12px}
 #v-watch>label.opt{display:flex;font-size:inherit;font-weight:inherit;color:inherit}
-label .field{color:var(--ink);font-weight:400}
+label .field{color:var(--ink);font-weight:400;font-size:16px}   /* sous 16 px, Safari zoome à la saisie */
+#mv-q{margin-top:10px}
 select.field{min-height:46px;text-overflow:ellipsis}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>*{min-width:0}
 .lead{font-size:18px;font-weight:600;line-height:1.35;margin-top:6px}
@@ -137,3 +138,7 @@ button:disabled{opacity:.55}
 .panel h4{margin:14px 0 2px;font-size:14px;color:var(--muted);font-weight:600}.panel p{margin:4px 0;overflow-wrap:anywhere}
 .tagx.hot{background:var(--accent);color:light-dark(#fff,#1a0f08)}
 @media(max-width:430px){.tabs{padding-inline:2px}.tabs button{font-size:10.5px;padding-inline:0;min-width:0}}
+.two{display:flex;gap:10px}.two label{flex:1;min-width:0}
+.form details{margin-top:12px}.form summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--muted)}
+#adv-q{font-family:ui-monospace,Menlo,monospace;font-size:14px;user-select:all;-webkit-user-select:all}
+.form input[type=date]{min-height:46px;-webkit-appearance:none;appearance:none}

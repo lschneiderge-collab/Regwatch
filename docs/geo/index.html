@@ -68,8 +68,35 @@
     <div id="co-live" aria-live="polite"></div><div id="co-tools"></div>
   </section>
   <section id="v-tech" class="view" hidden>
+    <div class="seg" id="tech-mode" role="group" aria-label="Type d'outil"><button data-v="item">Élément</button><button data-v="adv">Recherche</button><button data-v="move">Transports</button></div>
+    <div id="m-item">
     <form class="ask" id="tech-f"><input class="field" id="tech-q" type="text" placeholder="IP, domaine, lien, empreinte…" aria-label="Élément à analyser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button id="tech-go">Analyser</button></form>
     <p class="hint" id="tech-kind"></p><div id="tech-live" aria-live="polite"></div><div id="tech-tools"></div>
+    </div>
+    <div id="m-adv" hidden>
+    <div class="chips" id="adv-pre" role="group" aria-label="Modèles"></div>
+    <form id="adv" class="form">
+      <label>Expression exacte<input class="field" name="a-phrase" type="text" placeholder="transition climatique" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Tous ces mots<input class="field" name="a-words" type="text" placeholder="banque suisse" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Au moins un de ces mots<input class="field" name="a-any" type="text" placeholder="séparés par des virgules" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>À exclure<input class="field" name="a-not" type="text" placeholder="mots ou sites, séparés par des virgules" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Sur ces sites<input class="field" name="a-site" type="text" placeholder="finma.ch, admin.ch" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <div class="two"><label>Fichier<select class="field" name="a-type"><option value="">Tous</option><option value="pdf">PDF</option><option value="doc">Word</option><option value="xls">Tableur</option><option value="ppt">Présentation</option></select></label>
+      <label>Langue<select class="field" name="a-lang"><option value="">Toutes</option><option value="fr">Français</option><option value="de">Allemand</option><option value="it">Italien</option><option value="en">Anglais</option><option value="es">Espagnol</option><option value="pt">Portugais</option><option value="ru">Russe</option><option value="uk">Ukrainien</option><option value="ar">Arabe</option><option value="zh">Chinois</option></select></label></div>
+      <div class="two"><label>Depuis le<input class="field" name="a-from" type="date"></label><label>Jusqu'au<input class="field" name="a-to" type="date"></label></div>
+      <details id="adv-more"><summary>Titre et adresse de la page</summary>
+      <label>Mots dans le titre<input class="field" name="a-title" type="text" placeholder="" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Mots dans l'adresse<input class="field" name="a-url" type="text" placeholder="" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      </details>
+      <div class="acts"><button type="button" id="adv-clear">Vider le formulaire</button></div>
+    </form>
+    <div id="adv-out" aria-live="polite"></div>
+    </div>
+    <div id="m-move" hidden>
+    <input class="field" id="mv-q" type="text" placeholder="Immatriculation, vol ou nom de navire" aria-label="Avion ou navire" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <p class="hint">Les positions sont émises par l'appareil lui-même : elles peuvent être coupées ou falsifiées. Une absence n'est pas une preuve.</p>
+    <div id="mv-tools"></div>
+    </div>
   </section>
   <section id="v-watch" class="view" hidden>
     <div class="ask"><select class="field" id="case" aria-label="Dossier ouvert"></select><button data-case="new">Nouveau</button></div>
@@ -129,6 +156,7 @@
 <script src="case.js"></script>
 <script src="kit.js"></script>
 <script src="company.js"></script>
+<script src="search.js"></script>
 <script>render(); initMap(); load(); purge();</script>
 </body>
 </html>
