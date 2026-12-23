@@ -41,8 +41,14 @@ jobs:
         run: python scripts/geo.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GEO_COUNTRIES: ${{ secrets.GEO_COUNTRIES }}   # facultatif : pays suivis, ex. UA,TW,LB
         continue-on-error: true   # une panne ici ne bloque pas RegWatch
         timeout-minutes: 12
+      - name: Listes de sanctions (GeoIntel, une fois par jour)
+        run: python scripts/sanctions.py
+        continue-on-error: true
+        timeout-minutes: 5
       - name: Enregistrer les données
         run: |
           git config user.name "regwatch-bot"

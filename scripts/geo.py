@@ -40,6 +40,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data" / "geo.json"
 PLACES = ROOT / "docs" / "data" / "geo_lieux.json"
+ALERTS = ROOT / "docs" / "data" / "geo_alerts.json"
 MAX_PLACES = 6
 CFG = json.loads((ROOT / "config" / "geo.json").read_text(encoding="utf-8"))
 GDELT = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
@@ -562,6 +563,21 @@ def main() -> int:
         row["last_ok"] = NOW.isoformat(timespec="minutes")
     elif prev.get("ai", {}).get("last_ok"):
         row["last_ok"] = prev["ai"]["last_ok"]
+    bell = {"id": "ntfy", "name": "Alertes ntfy", "url": "https://ntfy.sh/", "ok": False, "n": 0}
+    status.append(bell)
+    try:
+        import geo_alerts
+        from ops import _push
+        try:
+            sent = json.loads(ALERTS.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            sent = {}
+        sent, res = geo_alerts.run(items, hazards, trend, CFG, km, sent, NOW, _push)
+        bell.update(res)
+        if sent:
+            write_json(ALERTS, sent)
+    except Exception as exc:
+        bell.update(ok=False, err=type(exc).__name__)   # pas de détail : le message pourrait contenir le nom du canal
     save()
     print(f"GeoIntel : {len(items)} dossiers, {len(hazards)} catastrophes, {len(adv)} pays · {OUT.stat().st_size // 1024} Ko")
     for s in status:

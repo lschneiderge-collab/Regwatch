@@ -52,13 +52,24 @@ const TOOLS = {
     { n: 'LinkedIn via Google', d: 'Profils publics, sans connexion', u: 'https://www.google.com/', q: 'https://www.google.com/search?q=site:linkedin.com/in+%22{q}%22' },
     { n: 'OpenSanctions', d: 'Sanctions et personnes politiquement exposées', u: 'https://www.opensanctions.org/', q: 'https://www.opensanctions.org/search/?q={q}' },
     { n: 'ICIJ Offshore Leaks', d: 'Panama, Paradise, Pandora Papers', u: 'https://offshoreleaks.icij.org/', q: 'https://offshoreleaks.icij.org/search?q={q}' },
-    { n: 'Zefix', d: 'Registre du commerce suisse', u: 'https://www.zefix.ch/fr/search/entity/welcome', t: 'Suisse' },
     { n: 'Pappers', d: 'Entreprises et dirigeants français', u: 'https://www.pappers.fr/', q: 'https://www.pappers.fr/recherche?q={q}', t: 'France' },
-    { n: 'OpenCorporates', d: 'Registres d\'entreprises du monde entier', u: 'https://opencorporates.com/', q: 'https://opencorporates.com/companies?q={q}' },
     { n: 'search.ch', d: 'Annuaire téléphonique', u: 'https://search.ch/tel/', q: 'https://search.ch/tel/?was={q}', t: 'Suisse' },
     { n: 'TruePeopleSearch', d: 'Adresses, téléphones, proches', u: 'https://www.truepeoplesearch.com/', t: 'États-Unis' },
     { n: 'FastPeopleSearch', d: 'Adresses, téléphones, proches', u: 'https://www.fastpeoplesearch.com/', t: 'États-Unis' },
     { n: 'Spokeo', d: 'Synthèse payante', u: 'https://www.spokeo.com/', t: 'États-Unis' }
+  ],
+  company: [
+    { n: 'OpenSanctions', d: 'Sanctions, dirigeants exposés, plus de listes. Gratuit hors usage commercial', u: 'https://www.opensanctions.org/', q: 'https://www.opensanctions.org/search/?q={q}' },
+    { n: 'OFAC', d: 'Recherche officielle américaine, avec les personnes', u: 'https://sanctionssearch.ofac.treas.gov/' },
+    { n: 'SECO', d: 'Recherche officielle suisse, avec les personnes', u: 'https://www.sesam.search.admin.ch/sesam-search-web/pages/search.xhtml' },
+    { n: 'Carte des sanctions UE', d: 'Régimes de sanctions par pays', u: 'https://www.sanctionsmap.eu/' },
+    { n: 'SEC EDGAR', d: 'Comptes, actionnaires et faits importants des sociétés cotées aux États-Unis', u: 'https://www.sec.gov/edgar/search/', q: 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company={q}', t: 'États-Unis' },
+    { n: 'Companies House', d: 'Comptes, dirigeants et bénéficiaires effectifs', u: 'https://find-and-update.company-information.service.gov.uk/', q: 'https://find-and-update.company-information.service.gov.uk/search?q={q}', t: 'Royaume-Uni' },
+    { n: 'North Data', d: 'Réseau de sociétés et de dirigeants, surtout Allemagne et Suisse', u: 'https://www.northdata.com/', q: 'https://www.northdata.com/{q}' },
+    { n: 'Pappers', d: 'Statuts, comptes et dirigeants', u: 'https://www.pappers.fr/', q: 'https://www.pappers.fr/recherche?q={q}', t: 'France' },
+    { n: 'OpenCorporates', d: 'Registres d\'entreprises du monde entier', u: 'https://opencorporates.com/', q: 'https://opencorporates.com/companies?q={q}' },
+    { n: 'ICIJ Offshore Leaks', d: 'Panama, Paradise, Pandora Papers', u: 'https://offshoreleaks.icij.org/', q: 'https://offshoreleaks.icij.org/search?q={q}' },
+    { n: 'Google, documents', d: 'Le nom dans des PDF, Word et Excel', u: 'https://www.google.com/', q: 'https://www.google.com/search?q=%22{q}%22+(filetype:pdf+OR+filetype:docx+OR+filetype:xlsx)' }
   ],
   ip: [
     { n: 'VirusTotal', d: 'Réputation, fichiers et domaines liés', u: 'https://www.virustotal.com/', q: 'https://www.virustotal.com/gui/ip-address/{q}' },

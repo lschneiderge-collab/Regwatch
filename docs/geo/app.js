@@ -6,7 +6,7 @@ const link = u => /^https?:\/\//i.test(u || '') ? esc(u) : '#';
 const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const region = new Intl.DisplayNames(['fr'], { type: 'region' });
 const country = cc => { try { return region.of(cc); } catch { return cc; } };
-const TITLES = { map: 'Événements', image: 'Image', people: 'Personnes', tech: 'Technique', watch: 'Dossier', about: 'Sources' };
+const TITLES = { map: 'Événements', image: 'Image', people: 'Personnes', company: 'Entreprises', tech: 'Technique', watch: 'Dossier', about: 'Sources' };
 const KEY = 'geowatch';
 const S = Object.assign({ tab: 'map', mode: 'map', win: 24, off: [], strict: true, sort: 'n', pass: true, countries: [], log: [], logOn: true }, read());
 let D = null, map, land, dots, passes, osm, labels, shown = 40, opener = null;
@@ -47,6 +47,8 @@ async function load() {
       a: [{ t: h.t, u: h.u, dom: h.src, d: h.d }]
     }))).sort((a, b) => a.d < b.d ? 1 : -1);
     render();
+    const cc = new URLSearchParams(location.search).get('pays');   // lien d'une alerte ntfy
+    if (/^[A-Z]{2}$/.test(cc || '')) { history.replaceState(null, '', location.pathname); S.tab = 'map'; render(); openCountry(cc); }
   } catch (e) {
     if (!D) { $('#meta').textContent = 'Données indisponibles. Vérifie la connexion, puis actualise.'; $('#meta').classList.add('warn'); }
     else toast('Actualisation impossible');
@@ -85,7 +87,7 @@ function render() {
   $$('#tabs button').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#filters').hidden = S.tab !== 'map';
   $$('#mode button').forEach(b => press(b, b.dataset.v === S.mode));
-  ({ image: drawImage, people: drawPeople, tech: drawTech, watch: drawWatch })[S.tab]?.();   // utilisables sans les données d'actualité
+  ({ image: drawImage, people: drawPeople, company: drawCompany, tech: drawTech, watch: drawWatch })[S.tab]?.();   // utilisables sans les données d'actualité
   $('#meta').hidden = $('#refresh').hidden = !['map', 'about'].includes(S.tab);
   if (!D) return;
   const old = Date.now() - new Date(D.updated) > 6 * 36e5;
@@ -153,12 +155,17 @@ function drawWatch() {
 
 function drawAbout() {
   $('#strict').checked = S.strict;
-  $('#sources').innerHTML = D.status.map(s => s.id === 'ai' ? aiRow(s) : `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
+  $('#sources').innerHTML = D.status.map(s => s.id === 'ai' ? aiRow(s) : s.id === 'ntfy' ? bellRow(s) : `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
 }
 
 function aiRow(s) {
   const t = s.checked ? `${+s.checked} événements contrôlés, dont ${+s.off} écartés. ${+s.pending} en attente.` : 'Aucun événement contrôlé pour l\'instant.';
   return `<div class="row"><span><b>${esc(s.name)}</b><small>${t}</small>${s.err ? `<small class="err">Dernier passage : ${esc(String(s.err).slice(0, 100))}</small>` : ''}</span></div>`;
+}
+
+function bellRow(s) {
+  const t = s.ok ? `Actives. ${+s.n} envoyée${s.n > 1 ? 's' : ''} au dernier passage. ${s.watched ? 'Seuils abaissés pour tes pays.' : 'Aucun pays suivi réglé dans GitHub.'}` : 'Inactives : ' + esc(String(s.err).slice(0, 80));
+  return `<div class="row"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${t}</small></span></div>`;
 }
 
 /* ---------- Carte ---------- */

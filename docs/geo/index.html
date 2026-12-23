@@ -62,6 +62,11 @@
     <form id="pwd" hidden><h2>Mot de passe exposé ?</h2><div class="ask"><input class="field" id="pwd-q" type="password" placeholder="Mot de passe à tester" aria-label="Mot de passe à tester" autocomplete="off"><button>Tester</button></div>
       <p id="pwd-out" role="status"></p><p class="hint">Seuls les 5 premiers caractères de son empreinte partent vers Have I Been Pwned, jamais le mot de passe.</p></form>
   </section>
+  <section id="v-company" class="view" hidden>
+    <form class="ask" id="co-f"><input class="field" id="co-q" type="text" placeholder="Nom, LEI, IDE ou SIREN" aria-label="Entreprise à chercher" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"><button id="co-go">Chercher</button></form>
+    <p class="hint">Le nom part vers GLEIF, Zefix et l'annuaire français. Les sanctions sont comparées sur l'iPhone. Touche une société pour ouvrir sa fiche.</p>
+    <div id="co-live" aria-live="polite"></div><div id="co-tools"></div>
+  </section>
   <section id="v-tech" class="view" hidden>
     <form class="ask" id="tech-f"><input class="field" id="tech-q" type="text" placeholder="IP, domaine, lien, empreinte…" aria-label="Élément à analyser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button id="tech-go">Analyser</button></form>
     <p class="hint" id="tech-kind"></p><div id="tech-live" aria-live="polite"></div><div id="tech-tools"></div>
@@ -106,6 +111,7 @@
   <button data-tab="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/></svg>Carte</button>
   <button data-tab="image"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.500"/><path d="m4 18 5.500-5 3.500 3 3-2.500 4.500 4"/></svg>Image</button>
   <button data-tab="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Personnes</button>
+  <button data-tab="company"><svg viewBox="0 0 24 24"><path d="M4 21V5l9-2v18M13 9h7v12M2 21h20M8 8v.01M8 12v.01M8 16v.01M16.500 13v.01M16.500 17v.01"/></svg>Entreprises</button>
   <button data-tab="tech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Technique</button>
   <button data-tab="watch"><svg viewBox="0 0 24 24"><path d="M3 19V6h6l2 2.500h10V19z"/></svg>Dossier</button>
 </nav>
@@ -122,5 +128,7 @@
 <script src="app.js"></script>
 <script src="case.js"></script>
 <script src="kit.js"></script>
+<script src="company.js"></script>
+<script>render(); initMap(); load(); purge();</script>
 </body>
 </html>

@@ -4,10 +4,10 @@ const FIELDS = {
   user: { ph: 'Pseudo', type: 'text', hint: 'Même pseudo ne veut pas dire même personne : recouper photo, bio et liens croisés.' },
   mail: { ph: 'nom@exemple.com', type: 'email', hint: 'Certains outils avertissent le titulaire ou gardent ta recherche.' },
   phone: { ph: '+41 22 000 00 00', type: 'tel', hint: 'Les outils « États-Unis » ne contiennent que des données américaines et bloquent souvent les connexions depuis l\'Europe.' },
-  name: { ph: 'Prénom Nom ou société', type: 'text', hint: 'Les outils « États-Unis » ne contiennent que des données américaines et bloquent souvent les connexions depuis l\'Europe.' }
+  name: { ph: 'Prénom Nom', type: 'text', hint: 'Les outils « États-Unis » ne contiennent que des données américaines et bloquent souvent les connexions depuis l\'Europe.' }
 };
 let who = 'user';
-const vals = { user: '', mail: '', phone: '', name: '', tech: '', img: '' };
+const vals = { user: '', mail: '', phone: '', name: '', tech: '', img: '', co: '' };
 
 function fill(tpl, v) {
   return tpl.replace('{q}', encodeURIComponent(v)).replace('{raw}', encodeURI(v)).replace('{s}', encodeURIComponent(v.trim().replace(/\s+/g, '-'))).replace('{n}', v.replace(/\D/g, ''));
@@ -228,12 +228,12 @@ function purge(now) {
   S.day = day; S.log = []; store();
   turn++; asked = ''; photo = null; mark?.remove(); mark = null;
   Object.keys(vals).forEach(k => vals[k] = '');
-  ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q'].forEach(s => $(s).value = '');
-  ['#who-live', '#tech-live', '#exif', '#pwd-out', '#rev'].forEach(s => $(s).innerHTML = '');
+  ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q', '#co-q'].forEach(s => $(s).value = '');
+  ['#who-live', '#tech-live', '#exif', '#pwd-out', '#rev', '#co-live'].forEach(s => $(s).innerHTML = '');
+  if ($('#sh-body [data-src]')) closeSheet();   // fiche d'entreprise restée ouverte
   render();
 }
 $('#log-clear').addEventListener('click', () => { purge(true); toast('Recherches et résultats effacés'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) purge(); });
 addEventListener('pageshow', () => purge());
 setInterval(() => purge(), 60000);
-render(); initMap(); load(); purge();
