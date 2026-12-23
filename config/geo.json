@@ -31,6 +31,10 @@
   {
    "id": "natural",
    "label": "Catastrophes"
+  },
+  {
+   "id": "health",
+   "label": "Santé"
   }
  ],
  "chokepoints": [

@@ -232,6 +232,7 @@ function purge(now) {
   ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q', '#co-q', '#mv-q'].forEach(s => $(s).value = '');
   ['#who-live', '#tech-live', '#exif', '#pwd-out', '#rev', '#co-live'].forEach(s => $(s).innerHTML = '');
   $('#adv').reset();
+  if (now) forget();   // effacement manuel : la date de dernière visite part aussi
   if ($('#sh-body [data-src]')) closeSheet();   // fiche d'entreprise restée ouverte
   render();
 }

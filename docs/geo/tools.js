@@ -83,6 +83,8 @@ const TOOLS = {
     { n: 'Global Fishing Watch', d: 'Pêche, coupures de signal, transbordements', u: 'https://globalfishingwatch.org/map' }
   ],
   ground: [
+    { n: 'World Monitor', d: 'Tableau de bord mondial. Aussi depuis chaque fiche de la carte', u: 'https://www.worldmonitor.app/dashboard' },
+    { n: 'Osiris', d: 'Globe : avions, navires, satellites, caméras. N\'y saisis rien de sensible', u: 'https://osirisai.live/' },
     { n: 'Copernicus Browser', d: 'Images satellite Sentinel, tous les quelques jours', u: 'https://browser.dataspace.copernicus.eu/' },
     { n: 'NASA FIRMS', d: 'Incendies et points chauds, presque en direct', u: 'https://firms.modaps.eosdis.nasa.gov/map/' },
     { n: 'NASA Worldview', d: 'Vue satellite quotidienne : fumée, nuages, crues', u: 'https://worldview.earthdata.nasa.gov/' },

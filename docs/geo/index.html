@@ -33,7 +33,7 @@
 <main>
   <section id="v-map" class="view"><div id="map"></div>
     <div class="map-btns"><button id="b-world" aria-label="Vue monde">Monde</button><button id="b-pass" aria-pressed="true">Détroits</button><button id="b-osm" aria-pressed="false">Détail</button></div>
-    <p id="map-count" class="map-count"></p>
+    <div id="new"></div><p id="map-count" class="map-count"></p>
   </section>
   <section id="v-feed" class="view" hidden>
     <input id="q" type="search" placeholder="Lieu, pays, mot du titre…" aria-label="Rechercher" autocomplete="off">
@@ -128,6 +128,8 @@
       <li>« 5 médias » compte des titres distincts sur des sites distincts, pour un même lieu, une même catégorie et un même jour. Cela mesure l'attention, pas la véracité : plusieurs médias peuvent reprendre la même source.</li>
       <li>L'heure est celle de la détection de l'article, pas celle des faits.</li>
       <li>Seule la presse en anglais est couverte. Les pays peu suivis par cette presse sont sous-représentés.</li>
+      <li>Santé : bulletins d'épidémie de l'OMS des 30 derniers jours, affichés quelle que soit la période. L'OMS ne publie que les épisodes qu'elle juge notables : pas de point ne veut pas dire pas d'épidémie.</li>
+      <li>« Depuis ta dernière visite » compare avec ce qui était affiché à ton passage précédent, s'il date de plus d'une heure. La date et cette liste restent sur l'iPhone. La purge quotidienne les garde, sinon la comparaison serait impossible ; « Effacer » dans Dossier les supprime.</li>
       <li>Le niveau US est l'avis aux voyageurs du Département d'État, un point de vue américain.</li>
       <li>Les frontières viennent de Natural Earth, qui trace le contrôle de fait et non la reconnaissance juridique.</li>
       <li>Le fond « Détail » charge des tuiles OpenStreetMap : leur serveur voit alors la zone consultée.</li>
@@ -154,6 +156,7 @@
 <script src="tools.js"></script>
 <script src="app.js"></script>
 <script src="case.js"></script>
+<script src="recap.js"></script>
 <script src="kit.js"></script>
 <script src="company.js"></script>
 <script src="search.js"></script>

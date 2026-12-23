@@ -5,6 +5,7 @@ Sources ouvertes, sans clé :
   USGS            séismes de magnitude 5 et plus
   GDACS           alertes catastrophes (ONU / Commission européenne)
   NASA EONET      volcans et tempêtes
+  OMS             bulletins d'épidémie (Disease Outbreak News), 30 derniers jours
   State Dept.     conseils aux voyageurs américains (niveau 1 à 4 par pays)
 
 Puis une IA gratuite (Google Gemini, scripts/ai.py) contrôle les événements : hors sujet,
@@ -43,6 +44,7 @@ PLACES = ROOT / "docs" / "data" / "geo_lieux.json"
 ALERTS = ROOT / "docs" / "data" / "geo_alerts.json"
 MAX_PLACES = 6
 CFG = json.loads((ROOT / "config" / "geo.json").read_text(encoding="utf-8"))
+CENTERS = json.loads((ROOT / "config" / "geo_centers.json").read_text(encoding="utf-8"))
 GDELT = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
 UA = {"User-Agent": "Mozilla/5.0 (compatible; GeoIntel personal monitor)"}
 NOW = datetime.now(timezone.utc)
@@ -497,6 +499,71 @@ def advisories() -> dict:
     return out
 
 
+WHO_DAYS = 30
+WHO_NAMES = {"united states of america": "US", "syrian arab republic": "SY", "russian federation": "RU", "viet nam": "VN", "republic of korea": "KR",
+             "democratic people s republic of korea": "KP", "democratic peoples republic of korea": "KP", "lao people s democratic republic": "LA", "lao peoples democratic republic": "LA",
+             "united republic of tanzania": "TZ", "republic of moldova": "MD", "islamic republic of iran": "IR", "iran islamic republic of": "IR",
+             "bolivia plurinational state of": "BO", "venezuela bolivarian republic of": "VE", "brunei darussalam": "BN", "cote divoire": "CI",
+             "united kingdom of great britain and northern ireland": "GB", "netherlands": "NL", "occupied palestinian territory": "PS", "mayotte": "YT",
+             "la reunion": "RE", "reunion": "RE", "french guiana": "GF", "guadeloupe": "GP", "martinique": "MQ", "bahamas": "BS", "gambia": "GM", "congo": "CG"}
+# du plus précis au plus général : le premier motif reconnu donne le nom français
+WHO_FR = [(r"bundibugyo", "Ebola (virus Bundibugyo)"), (r"sudan virus", "Ebola (virus Soudan)"), (r"ebola", "Ebola"), (r"marburg", "Marburg"), (r"\bMERS\b|middle east respiratory", "MERS (coronavirus)"),
+          (r"nipah", "Virus Nipah"), (r"yellow fever", "Fièvre jaune"), (r"lassa", "Fièvre de Lassa"), (r"rift valley", "Fièvre de la vallée du Rift"), (r"crimean", "Fièvre de Crimée-Congo"),
+          (r"arboviral", "Arboviroses"), (r"chikungunya", "Chikungunya"), (r"dengue", "Dengue"), (r"zika", "Zika"), (r"oropouche", "Oropouche"), (r"hantavirus", "Hantavirus"),
+          (r"poliovirus|polio", "Poliomyélite"), (r"measles", "Rougeole"), (r"cholera", "Choléra"), (r"diphtheria", "Diphtérie"), (r"meningococc|meningitis", "Méningite"),
+          (r"plague", "Peste"), (r"pneumonia", "Pneumonie d'origine inconnue"), (r"seasonal influenza", "Grippe saisonnière")]
+
+
+def who_place(title: str) -> tuple[str, list[str]]:
+    """Maladie et pays d'un titre de l'OMS (« Rift Valley fever- Mauritania and Senegal »). Aucun pays : bulletin régional ou mondial."""
+    names = {fold(v[2]): v[0] for v in CFG["fips"].values()} | ALIASES | WHO_NAMES
+    pattern = re.compile(r"\b(" + "|".join(sorted(map(re.escape, names), key=len, reverse=True)) + r")\b")
+    for m in re.finditer(r"\s*[–—]\s*|\s+-\s*|-\s+|,\s+|(?<=[a-z)])-(?=[A-Z])", title):
+        tail = fold(title[m.end():].replace("&", " and "))
+        found = [names[x] for x in pattern.findall(tail)]
+        if found and not re.sub(r"\b(the|and|kingdom|of|republic|state)\b|\s", "", pattern.sub("", tail)):
+            return title[:m.start()].strip(), list(dict.fromkeys(found))
+    return title, []
+
+
+def who_fr(name: str) -> str:
+    if m := re.search(r"influenza A\s*\((H\d+N\w+)\)", name, re.I):
+        return f"Grippe A({m[1]})"
+    if re.search("mpox", name, re.I):
+        m = re.search(r"clade\s+(I{1,2}[ab]?)\b", name)
+        return "Mpox" + (f" (clade {m[1]})" if m else "")
+    return next((fr for rx_, fr in WHO_FR if re.search(rx_, name, re.I)), name)
+
+
+def who(info: dict) -> list[dict]:
+    """Un point par pays cité ; pour une même maladie dans un même pays, seul le dernier bulletin."""
+    url = ("https://www.who.int/api/news/diseaseoutbreaknews?$orderby=PublicationDateAndTime%20desc&$top=40"
+           "&$select=DonId,UrlName,Title,PublicationDateAndTime,Summary")
+    data = get(url).json()["value"]
+    if not data:
+        raise ValueError("liste vide")
+    since, out, info["wide"] = (NOW - timedelta(days=WHO_DAYS)).isoformat(), {}, 0
+    for e in sorted(data, key=lambda x: x["PublicationDateAndTime"], reverse=True):
+        when = datetime.fromisoformat(e["PublicationDateAndTime"].replace("Z", "+00:00")).isoformat(timespec="minutes")
+        if when < since:
+            continue
+        title = re.sub(r"\s+", " ", e["Title"]).strip()
+        name, ccs = who_place(title)
+        ccs = [c for c in ccs if c in CENTERS]
+        if not ccs:
+            info["wide"] += 1
+            continue
+        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", e.get("Summary") or ""))).strip()
+        if len(text) > 420:
+            text = text[:420].rsplit(" ", 1)[0] + "…"
+        for cc in ccs:
+            kind = who_fr(name)
+            out.setdefault((kind, cc), {
+                "id": f"w{e['DonId']}{cc}", "cat": "health", "cc": cc, "k": kind, "t": title[:220], "lvl": 2, "d": min(when, NOW.isoformat(timespec="minutes")),
+                "lat": CENTERS[cc][0], "lon": CENTERS[cc][1], "u": "https://www.who.int/emergencies/disease-outbreak-news/item/" + e["UrlName"], "s": "", "x": text, "src": "OMS"})
+    return list(out.values())
+
+
 def km(a, b, c, d) -> float:
     a, b, c, d = map(math.radians, (a, b, c, d))
     h = math.sin((c - a) / 2) ** 2 + math.cos(a) * math.cos(c) * math.sin((d - b) / 2) ** 2
@@ -536,6 +603,9 @@ def main() -> int:
     hazards = run("usgs", "USGS", "https://earthquake.usgs.gov/", quakes, keep("USGS")) \
         + run("gdacs", "GDACS", "https://www.gdacs.org/", gdacs, keep("GDACS")) \
         + run("eonet", "NASA EONET", "https://eonet.gsfc.nasa.gov/", eonet, keep("NASA EONET"))
+    wide: dict = {}
+    hazards += run("who", "OMS, bulletins d'épidémie", "https://www.who.int/emergencies/disease-outbreak-news", lambda: who(wide), keep("OMS"))
+    status[-1].update(wide)
     adv = run("state", "US State Department", "https://travel.state.gov/", advisories, old.get("advisories", {}))
     hazards.sort(key=lambda h: h["d"], reverse=True)
 
@@ -547,7 +617,7 @@ def main() -> int:
         write_json(OUT, {
             "updated": NOW.isoformat(timespec="minutes"), "last": last, "categories": CFG["categories"],
             "chokepoints": CFG["chokepoints"], "chokepoint_km": CFG["chokepoint_km"],
-            "iso": {v[1]: v[0] for v in CFG["fips"].values() if v[1]},
+            "centers": CENTERS, "iso": {v[1]: v[0] for v in CFG["fips"].values() if v[1]},
             "incidents": items, "hazards": hazards, "advisories": adv, "trend": trend, "risk": country_risk(trend),
             "status": status})
         write_json(PLACES, places)

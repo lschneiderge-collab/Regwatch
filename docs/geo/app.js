@@ -24,9 +24,10 @@ const css = v => {   // Leaflet dessine sur un canvas : il lui faut la couleur c
 };
 const label = id => D.categories.find(c => c.id === id)?.label || id;
 const media = i => i.src >= 12 ? '12+ médias' : i.src > 1 ? `${i.src} médias` : 'Source unique';
+const sick = i => i.haz && i.cat === 'health';
 const weak = i => !i.haz && (i.ai ? !i.ai.r : i.src < 2 && !i.sure);   // contrôlé par l'IA : c'est elle qui décide
-const head = i => i.ai?.t || i.a[0].t;
-const where = i => i.haz ? i.place : [i.gt === 1 ? '' : i.place, country(i.cc)].filter((x, k, a) => x && a.indexOf(x) === k).join(', ');
+const head = i => sick(i) ? `${i.haz.k}, ${country(i.cc)}` : i.ai?.t || i.a[0].t;
+const where = i => sick(i) ? country(i.cc) : i.haz ? i.place : [i.gt === 1 ? '' : i.place, country(i.cc)].filter((x, k, a) => x && a.indexOf(x) === k).join(', ');
 const state = i => i.haz ? '' : !i.ai ? 'non contrôlé' : !i.ai.r ? `écarté par l'IA : ${i.ai.why}` : i.sure ? "contrôlé par l'IA" : "contrôlé par l'IA, lieu supposé";
 const km = (a, b, c, d) => {
   const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
@@ -43,10 +44,10 @@ async function load() {
     D.incidents = corrected(D.incidents);
     // une catastrophe prend la forme d'un dossier, pour une seule liste et une seule carte
     D.all = D.incidents.concat(D.hazards.map(h => ({
-      id: h.id, haz: h, cat: 'natural', cc: '', place: h.k, lat: h.lat, lon: h.lon, d: h.d, n: 1, src: 1, sure: true, lvl: h.lvl,
+      id: h.id, haz: h, cat: h.cat || 'natural', cc: h.cc || '', ...(h.cc && { gt: 1 }), place: h.k, lat: h.lat, lon: h.lon, d: h.d, n: 1, src: 1, sure: true, lvl: h.lvl,
       a: [{ t: h.t, u: h.u, dom: h.src, d: h.d }]
     }))).sort((a, b) => a.d < b.d ? 1 : -1);
-    render();
+    visit(); render();
     const cc = new URLSearchParams(location.search).get('pays');   // lien d'une alerte ntfy
     if (/^[A-Z]{2}$/.test(cc || '')) { history.replaceState(null, '', location.pathname); S.tab = 'map'; render(); openCountry(cc); }
   } catch (e) {
@@ -76,7 +77,8 @@ function corrected(list) {
   }
   return out;
 }
-const inWindow = () => { const min = Date.now() - S.win * 36e5; return D.all.filter(i => new Date(i.d) >= min && !(S.strict && weak(i))); };
+// une épidémie dure : les bulletins de l'OMS (30 jours) restent affichés quelle que soit la période
+const inWindow = () => { const min = Date.now() - S.win * 36e5; return D.all.filter(i => (sick(i) || new Date(i.d) >= min) && !(S.strict && weak(i))); };
 const visible = () => inWindow().filter(i => !S.off.includes(i.cat));
 
 /* ---------- Rendu ---------- */
@@ -118,16 +120,16 @@ function drawFeed() {
     if (d !== day) h += `<p class="day">${day = d}</p>`;
     h += card(i);
   }
-  $('#feed').innerHTML = (h || '<p class="empty">Aucun signal. Élargis la période ou réactive des catégories.</p>')
+  $('#feed').innerHTML = (q ? '' : recapButton()) + (h || '<p class="empty">Aucun signal. Élargis la période ou réactive des catégories.</p>')
     + (l.length > shown ? `<button class="more" id="more">Afficher plus (${l.length - shown})</button>` : '');
 }
 
-function near(p) { return visible().filter(i => km(p.lat, p.lon, i.lat, i.lon) <= D.chokepoint_km); }
+function near(p) { return visible().filter(i => !sick(i) && km(p.lat, p.lon, i.lat, i.lon) <= D.chokepoint_km); }
 function drawCountries() {
   $('#passages').innerHTML = D.chokepoints.map(p => ({ p, n: near(p).length })).sort((a, b) => b.n - a.n)
     .map(({ p, n }) => `<button class="row" data-pass="${esc(p.id)}"><span><b>${esc(p.name)}</b><small>${esc(p.why)}</small></span><span class="num">${n}<small>signaux</small></span></button>`).join('');
   const by = {};
-  for (const i of visible()) if (i.cc) (by[i.cc] ??= { n: 0, k: 0 }, by[i.cc].n += i.n, by[i.cc].k++);
+  for (const i of visible()) if (i.cc) (by[i.cc] ??= { n: 0, k: 0 }, by[i.cc].n += i.haz ? 0 : i.n, by[i.cc].k++);
   const val = { n: cc => by[cc]?.n || 0, x: cc => D.risk[cc]?.x || 0, l: cc => D.advisories[cc]?.l || 0 };
   const ccs = [...new Set([...Object.keys(by), ...(S.sort === 'l' ? Object.keys(D.advisories) : [])])].filter(cc => S.sort !== 'x' || D.risk[cc])
     .sort((a, b) => val[S.sort](b) - val[S.sort](a) || val.n(b) - val.n(a));
@@ -155,7 +157,7 @@ function drawWatch() {
 
 function drawAbout() {
   $('#strict').checked = S.strict;
-  $('#sources').innerHTML = D.status.map(s => s.id === 'ai' ? aiRow(s) : s.id === 'ntfy' ? bellRow(s) : `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
+  $('#sources').innerHTML = D.status.map(s => s.id === 'ai' ? aiRow(s) : s.id === 'ntfy' ? bellRow(s) : `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') + (s.wide ? `, ${+s.wide} bulletins régionaux ou mondiaux non placés` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
 }
 
 function aiRow(s) {
@@ -234,7 +236,7 @@ function drawMap() {
   Object.values(groups).map(g => {
     const w = {}; let n = 0;
     for (const i of g) { const k = i.haz ? i.lvl * 3 : i.src; w[i.cat] = (w[i.cat] || 0) + k; n += k; }
-    return { g, n, wide: !g[0].haz && g.every(i => i.gt === 1), cat: Object.keys(w).sort((a, b) => w[b] - w[a])[0] };
+    return { g, n, wide: g.every(i => i.gt === 1), cat: Object.keys(w).sort((a, b) => w[b] - w[a])[0] };
   }).sort((a, b) => b.n - a.n).forEach(({ g, n, cat, wide }) => {   // les petits par-dessus les gros
     L.circleMarker([g[0].lat, g[0].lon], { radius: Math.min(20, 3.5 + 1.7 * Math.sqrt(n)), ...(wide ? { color: col[cat], weight: 2, dashArray: '3 4', fillOpacity: .15 } : { color: edge, weight: 1, fillOpacity: .78 }), fillColor: col[cat], bubblingMouseEvents: false })
       .on('click', () => openPlace(g)).addTo(dots);
@@ -243,6 +245,7 @@ function drawMap() {
     L.marker([p.lat, p.lon], { title: p.name, alt: p.name, icon: L.divIcon({ className: 'pass', html: '<b></b>', iconSize: [36, 36] }) }).on('click', () => openPass(p)).addTo(passes);
   $('#b-pass').setAttribute('aria-pressed', S.pass);
   $('#map-count').textContent = `${l.length} dossiers, ${Object.keys(groups).length} lieux`;
+  $('#new').innerHTML = recapButton();
   drawLabels();
 }
 
@@ -253,16 +256,19 @@ function sheet(title, body) {
   $('#sheet').hidden = $('#shade').hidden = false; $('#sheet').scrollTop = 0; $('#sh-title').focus();
 }
 function closeSheet() { $('#sheet').hidden = $('#shade').hidden = true; opener?.focus?.(); if (S.tab === 'watch') drawWatch(); }
+// World Monitor : adresse vérifiée, elle accepte position, zoom et couches
+const WM = { conflict: 'conflicts,hotspots,military', terror: 'conflicts,hotspots', unrest: 'protests,hotspots', posture: 'military,bases,flights', sanctions: 'sanctions,waterways', cyber: 'cyberThreats,outages', natural: 'natural,weather,fires', health: 'diseaseOutbreaks', country: 'conflicts,hotspots,protests,natural,diseaseOutbreaks', pass: 'waterways,ais,military' };
+const wm = (at, zoom, kind) => at ? `<a href="https://www.worldmonitor.app/dashboard?lat=${+at[0]}&lon=${+at[1]}&zoom=${zoom}&view=global&timeRange=7d&layers=${WM[kind]}" target="_blank" rel="noopener noreferrer">World Monitor</a>` : '';
 const find = id => D?.all.find(i => i.id === id || i.also?.includes(id)) || S.cases.flatMap(c => c.items).find(x => x.ev?.id === id)?.ev;
 
 function openPlace(g) {
   if (g.length === 1) return openOne(g[0].id);
-  sheet(g[0].haz ? 'Même lieu' : where(g[0]), g.map(card).join(''));
+  sheet(g[0].haz && !sick(g[0]) ? 'Même lieu' : where(g[0]), g.map(card).join(''));
 }
-function openPass(p) { sheet(p.name, `<p class="hint">${esc(p.why)}. Signaux à moins de ${+D.chokepoint_km} km.</p>` + cards(near(p).slice(0, 60), 'Aucun signal sur la période.')); }
+function openPass(p) { sheet(p.name, `<p class="hint">${esc(p.why)}. Signaux à moins de ${+D.chokepoint_km} km.</p><div class="acts">${wm([p.lat, p.lon], 6, 'pass')}</div>` + cards(near(p).slice(0, 60), 'Aucun signal sur la période.')); }
 function openCountry(cc) {
   const l = visible().filter(i => i.cc === cc), a = D.advisories[cc], r = D.risk[cc];
-  sheet(country(cc), `<div class="acts"><button class="main" data-follow="${esc(cc)}">${S.countries.includes(cc) ? 'Ne plus suivre' : 'Suivre'}</button>${a ? `<a href="${link(a.u)}" target="_blank" rel="noopener">Avis US : niveau ${+a.l} sur 4</a>` : ''}</div>`
+  sheet(country(cc), `<div class="acts"><button class="main" data-follow="${esc(cc)}">${S.countries.includes(cc) ? 'Ne plus suivre' : 'Suivre'}</button>${a ? `<a href="${link(a.u)}" target="_blank" rel="noopener">Avis US : niveau ${+a.l} sur 4</a>` : ''}${wm(D.centers?.[cc], 4, 'country')}</div>`
     + (r ? `<p class="hint">${+r.n} articles le ${new Date(r.day + 'T12:00').toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}, soit ×${r.x.toLocaleString('fr-CH')} par rapport aux jours précédents.</p>` : '')
     + cards(l.slice(0, 60), 'Aucun signal sur la période, avec les filtres actifs.'));
 }
@@ -272,23 +278,24 @@ function openOne(id) {
   const day = new Date(i.d), from = new Date(day - 12 * 864e5).toISOString().slice(0, 10), to = new Date(+day + 864e5).toISOString().slice(0, 10);
   const vague = i.gt === 1 ? 'pays entier' : i.gt === 2 || i.gt === 5 ? 'région' : '';
   const moved = i.was && (i.was[0] !== i.place || i.was[1] !== i.cc) ? `Placé d'abord par GDELT : ${where({ place: i.was[0], cc: i.was[1], gt: i.was[3] })}. ` : '';
-  sheet(i.haz ? i.haz.k : where(i), `<p class="hint">${esc(i.haz ? `${label(i.cat)} · ${i.haz.src}` : `${country(i.cc)} · ${label(i.cat)} · ${media(i)}`)}. ${i.haz ? '' : (i.ai?.r ? (i.sure ? "Lieu et catégorie contrôlés par une IA, qui peut se tromper. " : "Lieu supposé par une IA, à confirmer. ") + moved : i.ai ? `Écarté par l'IA (${i.ai.why}). ` : 'Pas encore contrôlé par l\'IA : lieu et catégorie automatiques, souvent faux. ') + (vague ? `Position approximative (${vague}).` : '')}</p>
+  sheet(sick(i) ? head(i) : i.haz ? i.haz.k : where(i), `<p class="hint">${esc(i.haz ? `${label(i.cat)} · ${i.haz.src}${sick(i) ? '. Point posé au centre du pays' : ''}` : `${country(i.cc)} · ${label(i.cat)} · ${media(i)}`)}. ${i.haz ? '' : (i.ai?.r ? (i.sure ? "Lieu et catégorie contrôlés par une IA, qui peut se tromper. " : "Lieu supposé par une IA, à confirmer. ") + moved : i.ai ? `Écarté par l'IA (${i.ai.why}). ` : 'Pas encore contrôlé par l\'IA : lieu et catégorie automatiques, souvent faux. ') + (vague ? `Position approximative (${vague}).` : '')}</p>
     <div class="acts"><button class="main" data-keep="${esc(id)}">${kept(id) ? 'Retirer du dossier' : 'Garder'}</button><button data-share="${esc(id)}">Partager</button>${i.cc ? `<button data-cc="${esc(i.cc)}">${esc(country(i.cc))}</button>` : ''}</div>
     ${i.ai?.t ? `<p class="lead">${esc(i.ai.t)}</p><p class="hint">Résumé par IA à partir des titres ci-dessous.</p>` : ''}
+    ${i.haz?.x ? `<p>${esc(i.haz.x)}</p><p class="hint">Début du bulletin de l'OMS, en anglais.</p>` : ''}
     <h3>${i.haz ? 'Source' : i.n > i.a.length ? `Articles (${i.a.length} sur ${+i.n})` : 'Articles'}</h3>
     ${i.a.map(a => `<a class="card" href="${link(a.u)}" target="_blank" rel="noopener"><span class="h"><b>${esc(a.dom)}</b><time>${a.x ? 'autre fait · ' : ''}${ago(a.d)}</time></span><span class="t">${esc(a.t)}</span></a>`).join('')}
     <h3>Vérifier par toi-même</h3>
-    <div class="acts">
+    <div class="acts">${wm([la, lo], i.gt === 1 ? 4 : 6, i.cat)}${sick(i) ? '' : `
       <a href="https://browser.dataspace.copernicus.eu/?zoom=12&lat=${la}&lng=${lo}&fromTime=${from}T00:00:00.000Z&toTime=${to}T23:59:59.999Z" target="_blank" rel="noopener">Satellite récent</a>
       <a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${lo},${la},9z" target="_blank" rel="noopener">Points chauds NASA</a>
-      <a href="https://maps.apple.com/?ll=${la},${lo}&z=12&t=k" target="_blank" rel="noopener">Plans</a>
-      <a href="https://news.google.com/search?q=${encodeURIComponent(i.haz ? i.a[0].t : `${i.place} ${country(i.cc)}`)}&hl=fr&gl=CH&ceid=CH:fr" target="_blank" rel="noopener">Presse en français</a>
+      <a href="https://maps.apple.com/?ll=${la},${lo}&z=12&t=k" target="_blank" rel="noopener">Plans</a>`}
+      <a href="https://news.google.com/search?q=${encodeURIComponent(sick(i) ? `${i.haz.k.replace(/[()]/g, '')} ${country(i.cc)}` : i.haz ? i.a[0].t : `${i.place} ${country(i.cc)}`)}&hl=fr&gl=CH&ceid=CH:fr" target="_blank" rel="noopener">Presse en français</a>
       <button data-copy="${la}, ${lo}">Copier ${la}, ${lo}</button>
     </div>`);
 }
 async function share(id) {
   const i = find(id);
-  const text = `${i.haz ? i.haz.k : where(i)} · ${label(i.cat)}\n${head(i)}\n${i.haz ? i.haz.src : `${media(i)}, ${state(i)}`}\n${i.lat}, ${i.lon}\n${i.a[0].u}`;
+  const text = `${sick(i) || !i.haz ? where(i) : i.haz.k} · ${label(i.cat)}\n${head(i)}\n${i.haz ? i.haz.src : `${media(i)}, ${state(i)}`}\n${i.lat}, ${i.lon}\n${i.a[0].u}`;
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Texte copié'); } }
   catch (e) { if (e.name !== 'AbortError') toast('Partage impossible'); }
 }

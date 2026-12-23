@@ -16,6 +16,7 @@
   --sanctions:light-dark(#6a48c0,#ab90f8);
   --cyber:light-dark(#087d78,#3bcabf);
   --natural:light-dark(#4d7a1c,#9ccb5a);
+  --health:light-dark(#85563a,#d6a582);
   --sb:env(safe-area-inset-bottom,0px);
   --tabs:calc(58px + var(--sb));
 }
@@ -57,6 +58,10 @@ main{flex:1;min-height:0;position:relative}
 .map-btns button{min-height:44px;padding:0 13px;border-radius:12px;background:var(--panel);font-size:14px;font-weight:600;color:var(--muted);box-shadow:0 1px 4px #0004}
 .map-btns [aria-pressed=true]{color:var(--ink);box-shadow:0 1px 4px #0004,inset 0 0 0 2px var(--ink)}
 .map-count{position:absolute;z-index:500;left:10px;bottom:10px;padding:5px 10px;border-radius:9px;background:var(--panel);font-size:13px;pointer-events:none}
+#new{position:absolute;z-index:500;left:10px;bottom:46px}
+.recap{min-height:44px;padding:0 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
+#new .recap{box-shadow:0 1px 4px #0004}
+#feed .recap{width:100%;margin-top:10px}
 .leaflet-container .leaflet-control-attribution{background:var(--panel);color:var(--muted);font-size:10px}
 .leaflet-container .leaflet-control-attribution a{color:inherit}
 .lb{font-size:11px;color:var(--muted);white-space:nowrap;transform:translate(-50%,-50%);width:max-content!important;height:auto!important;pointer-events:none!important}
