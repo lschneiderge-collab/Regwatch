@@ -86,7 +86,7 @@ Adresse : `https://<ton-identifiant>.github.io/<nom-du-depot>/geo/`. S'installe 
 - **Interrogés directement depuis l'iPhone** : Google DNS, RIPEstat, RDAP, Have I Been Pwned, Gravatar, GitHub, GitLab, Hacker News, Bluesky. Les autres outils s'ouvrent dans Safari.
 - **Réglages** : `config/geo.json` (durée, plafond, points de passage) ; mots-clés de tri dans `LEXICON` et `NOISE` de `scripts/geo.py`.
 - **Limites** : lieu déduit automatiquement, parfois faux, même après le contrôle par IA ; le nombre de médias mesure l'attention et non la véracité ; presse en anglais uniquement ; données actualisées toutes les 2 heures, donc impropres à une alerte de sécurité.
-- Dossiers, recherches et pays suivis restent dans le navigateur de l'iPhone.
+- L'historique des recherches et les résultats affichés sont effacés à la première ouverture de chaque journée. Dossiers et pays suivis restent dans le navigateur de l'iPhone.
 
 ## Limites connues
 

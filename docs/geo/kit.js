@@ -219,4 +219,21 @@ $('#tech-q').addEventListener('input', e => { vals.tech = e.target.value; turn++
 $('#who-f').addEventListener('submit', e => { e.preventDefault(); $('#who-q').blur(); if (who === 'user' || who === 'mail') checkPerson(); });
 $('#tech-f').addEventListener('submit', e => { e.preventDefault(); $('#tech-q').blur(); checkTech(); });
 $('#pwd').addEventListener('submit', e => { e.preventDefault(); checkPassword(); });
-render(); initMap(); load();
+
+/* ---------- Purge quotidienne ---------- */
+// Une app web ne tourne pas en arrière-plan sur iOS : la purge a lieu à l'ouverture, au retour au premier plan, ou à minuit si l'app est ouverte.
+function purge(now) {
+  const day = new Date().toLocaleDateString('sv');
+  if (!now && S.day === day) return;
+  S.day = day; S.log = []; store();
+  turn++; asked = ''; photo = null; mark?.remove(); mark = null;
+  Object.keys(vals).forEach(k => vals[k] = '');
+  ['#who-q', '#tech-q', '#img-url', '#pwd-q', '#q'].forEach(s => $(s).value = '');
+  ['#who-live', '#tech-live', '#exif', '#pwd-out', '#rev'].forEach(s => $(s).innerHTML = '');
+  render();
+}
+$('#log-clear').addEventListener('click', () => { purge(true); toast('Recherches et résultats effacés'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) purge(); });
+addEventListener('pageshow', () => purge());
+setInterval(() => purge(), 60000);
+render(); initMap(); load(); purge();

@@ -1,5 +1,5 @@
 // Coquille et fond de carte en cache ; données demandées au réseau d'abord, dernière copie hors ligne.
-const SHELL = 'geowatch-shell-v4';
+const SHELL = 'geowatch-shell-v5';
 const DATA = 'geowatch-data';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'case.js', 'kit.js', 'tools.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'lib/leaflet.js', 'lib/leaflet.css', 'lib/exifr.js', 'lib/topojson-client.min.js', 'lib/countries-50m.json'];
