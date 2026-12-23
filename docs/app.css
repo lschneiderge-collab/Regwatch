@@ -335,3 +335,7 @@ body.compact .item .act{display:none}
 .mk-ld{font-size:10.5px;color:var(--muted);opacity:.75;margin-top:1px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .health.soft{background:var(--panel);color:var(--muted);font-weight:500}
 .tg .warn{color:#c77a12;font-weight:600}
+
+/* quatre boutons en haut : le titre rétrécit pour ne pas passer dessous */
+@media(max-width:430px){.top-btns{gap:4px}.top-row h1{font-size:clamp(20px,6.9vw,28px);white-space:nowrap}}
+@media(max-width:359px){.top-btns .icon-btn{width:38px;height:38px}}
