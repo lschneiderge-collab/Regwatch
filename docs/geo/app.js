@@ -293,4 +293,6 @@ $('#strict').addEventListener('change', e => { S.strict = e.target.checked; stor
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - new Date(D.updated) > 2 * 36e5) load(); });
 
 $('#win').addEventListener('change', e => { S.win = +e.target.value; shown = 40; store(); if (D) render(); });
+// ouvert depuis RegWatch installé : pas de barre Safari, il faut un bouton de retour
+$('#back').hidden = new URLSearchParams(location.search).get('from') !== 'regwatch';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

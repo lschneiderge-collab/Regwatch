@@ -1,5 +1,5 @@
 // Coquille et fond de carte en cache ; données demandées au réseau d'abord, dernière copie hors ligne.
-const SHELL = 'geowatch-shell-v1';
+const SHELL = 'geowatch-shell-v2';
 const DATA = 'geowatch-data';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'kit.js', 'tools.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'lib/leaflet.js', 'lib/leaflet.css', 'lib/exifr.js', 'lib/topojson-client.min.js', 'lib/countries-50m.json'];
@@ -26,5 +26,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(data ? DATA : SHELL).then(c => c.put(key, copy))); }
     return r;
-  }).catch(() => caches.match(key).then(r => r || Response.error())));
+  }).catch(() => caches.match(key, { ignoreSearch: true }).then(r => r || Response.error())));
 });
