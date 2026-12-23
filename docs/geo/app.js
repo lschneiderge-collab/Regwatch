@@ -6,9 +6,9 @@ const link = u => /^https?:\/\//i.test(u || '') ? esc(u) : '#';
 const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const region = new Intl.DisplayNames(['fr'], { type: 'region' });
 const country = cc => { try { return region.of(cc); } catch { return cc; } };
-const TITLES = { map: 'Carte', feed: 'Fil', countries: 'Pays', watch: 'Suivi', about: 'Sources' };
+const TITLES = { map: 'Événements', image: 'Image', people: 'Personnes', tech: 'Technique', watch: 'Dossier', about: 'Sources' };
 const KEY = 'geowatch';
-const S = Object.assign({ tab: 'map', win: 24, off: [], strict: true, sort: 'n', pass: true, countries: [], saved: [] }, read());
+const S = Object.assign({ tab: 'map', mode: 'map', win: 24, off: [], strict: true, sort: 'n', pass: true, countries: [], saved: [], notes: '', log: [], logOn: true }, read());
 let D = null, map, land, dots, passes, osm, labels, shown = 40, opener = null;
 
 function read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
@@ -54,20 +54,24 @@ const visible = () => inWindow().filter(i => !S.off.includes(i.cat));
 /* ---------- Rendu ---------- */
 function render() {
   $('#title').textContent = TITLES[S.tab];
-  $$('.view').forEach(v => v.hidden = v.id !== 'v-' + S.tab);
+  const view = S.tab === 'map' ? S.mode : S.tab;
+  $$('.view').forEach(v => v.hidden = v.id !== 'v-' + view);
   $$('#tabs button').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  $('#filters').hidden = S.tab === 'about';
+  $('#filters').hidden = S.tab !== 'map';
+  $$('#mode button').forEach(b => press(b, b.dataset.v === S.mode));
+  ({ image: drawImage, people: drawPeople, tech: drawTech, watch: drawLog })[S.tab]?.();   // utilisables sans les données d'actualité
+  $('#meta').hidden = $('#refresh').hidden = !['map', 'about'].includes(S.tab);
   if (!D) return;
   const old = Date.now() - new Date(D.updated) > 6 * 36e5;
   $('#meta').textContent = `Données d'il y a ${ago(D.updated)}` + (old ? ' : collecte en retard' : '');
   $('#meta').classList.toggle('warn', old);
-  $$('#win button').forEach(b => press(b, +b.dataset.v === S.win));
+  $('#win').value = S.win;
   $$('#sort button').forEach(b => press(b, b.dataset.v === S.sort));
   const all = inWindow();
   const left = $('#cats').scrollLeft;
   $('#cats').innerHTML = D.categories.map(c => `<button class="chip" data-cat="${esc(c.id)}" aria-pressed="${!S.off.includes(c.id)}"><i class="c" style="--k:var(--${esc(c.id)})"></i>${esc(c.label)} ${all.filter(i => i.cat === c.id).length}</button>`).join('');
   $('#cats').scrollLeft = left;
-  ({ map: drawMap, feed: drawFeed, countries: drawCountries, watch: drawWatch, about: drawAbout })[S.tab]();
+  ({ map: drawMap, feed: drawFeed, countries: drawCountries, watch: drawWatch, about: drawAbout })[view]?.();
 }
 function press(b, on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
 
@@ -116,9 +120,9 @@ function drawCountries() {
 function drawWatch() {
   const l = visible().filter(i => S.countries.includes(i.cc));
   $('#watch').innerHTML = (S.countries.length ? '<h2>Pays suivis</h2>' + S.countries.map(cc => `<button class="row" data-cc="${esc(cc)}"><span><b>${esc(country(cc))}</b></span><span class="num">${l.filter(i => i.cc === cc).length}<small>dossiers</small></span></button>`).join('') : '')
-    + (S.saved.length ? '<h2>Dossiers gardés</h2>' + S.saved.map(card).join('') : '')
+    + (S.saved.length ? '<h2>Événements gardés</h2>' + S.saved.map(card).join('') : '')
     + (S.countries.length ? '<h2>Derniers signaux</h2>' + cards(l.slice(0, 50), 'Rien sur la période dans les pays suivis.') : '')
-    || '<p class="empty">Ouvre un pays ou un dossier, puis touche « Suivre » ou « Garder ». La liste reste sur cet iPhone.</p>';
+    || '<p class="hint">Aucun pays suivi ni événement gardé. Depuis la carte, ouvre un pays ou un événement, puis touche « Suivre » ou « Garder ».</p>';
 }
 
 function drawAbout() {
@@ -150,7 +154,7 @@ async function initMap() {
   $('#map .leaflet-labels-pane').style.pointerEvents = 'none';
   dots = L.layerGroup().addTo(map); passes = L.layerGroup().addTo(map); labels = L.layerGroup().addTo(map);
   map.on('moveend', drawLabels); map.on('click', tapCountry);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { styleLand(); if (D && S.tab === 'map') drawMap(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { styleLand(); if (D && S.tab === 'map' && S.mode === 'map') drawMap(); });
   try {
     const topo = await (await fetch('lib/countries-50m.json')).json();
     const world = topojson.feature(topo, topo.objects.countries);
@@ -253,7 +257,7 @@ async function share(id) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { S.tab = d.tab; shown = 40; store(); render(); return; }
+  if (d.tab) { if ($('#sheet').hidden === false) closeSheet(); S.tab = d.tab; shown = 40; store(); render(); return; }
   if (!D) { if (b.id === 'refresh') load(); return; }
   if (d.cat) { S.off = S.off.includes(d.cat) ? S.off.filter(x => x !== d.cat) : [...S.off, d.cat]; store(); render(); $(`#cats [data-cat="${d.cat}"]`)?.focus({ preventScroll: true }); }
   else if (d.open) openOne(d.open);
@@ -269,7 +273,7 @@ document.addEventListener('click', e => {
   }
   else if (d.share) share(d.share);
   else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => toast('Coordonnées copiées'), () => toast('Copie impossible'));
-  else if (b.closest('#win')) { S.win = +d.v; shown = 40; store(); render(); }
+  else if (b.closest('#mode')) { S.mode = d.v; shown = 40; store(); render(); }
   else if (b.closest('#sort')) { S.sort = d.v; store(); render(); }
   else if (b.id === 'more') { shown += 40; drawFeed(); }
   else if (b.id === 'refresh') load();
@@ -288,5 +292,5 @@ $('#strict').addEventListener('change', e => { S.strict = e.target.checked; stor
 // l'app revient au premier plan après une longue absence : on recharge
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - new Date(D.updated) > 2 * 36e5) load(); });
 
-render(); initMap(); load();
+$('#win').addEventListener('change', e => { S.win = +e.target.value; shown = 40; store(); if (D) render(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

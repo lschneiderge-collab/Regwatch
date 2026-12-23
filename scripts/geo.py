@@ -1,4 +1,4 @@
-"""Collecte OSINT géopolitique (application GeoWatch, docs/geo/).
+"""Collecte OSINT géopolitique (application GeoIntel, docs/geo/).
 
 Sources ouvertes, sans clé :
   GDELT 2.0       articles de presse en anglais, géolocalisés (fichiers toutes les 15 min)
@@ -13,6 +13,7 @@ le précédent s'est arrêté. GEO_BACKFILL_H force la profondeur du premier pas
 from __future__ import annotations
 
 import calendar
+import email.utils
 import hashlib
 import html
 import io
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data" / "geo.json"
 CFG = json.loads((ROOT / "config" / "geo.json").read_text(encoding="utf-8"))
 GDELT = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
-UA = {"User-Agent": "Mozilla/5.0 (compatible; GeoWatch personal monitor)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; GeoIntel personal monitor)"}
 NOW = datetime.now(timezone.utc)
 STEP = timedelta(minutes=15)
 MAX_CATCHUP_H = 24      # après une longue panne, on ne reprend pas plus loin
@@ -295,7 +296,9 @@ def gdacs() -> list[dict]:
             if not coords:
                 continue
             lon, lat = coords[:2]
-        when = e.get("published_parsed") or e.get("updated_parsed")
+        # une crise en cours garde sa date de début dans pubDate : on prend la dernière mise à jour
+        mod = e.get("gdacs_datemodified")
+        when = email.utils.parsedate(mod) if mod else e.get("published_parsed")
         out.append({"id": "g" + short(e.get("id") or e.link), "k": GDACS_TYPES.get(kind, "Alerte"),
                     "t": re.sub(r"\s+", " ", e.title)[:220], "lvl": lvl,
                     "d": datetime.fromtimestamp(calendar.timegm(when), timezone.utc).isoformat(timespec="minutes") if when else NOW.isoformat(timespec="minutes"),
@@ -394,7 +397,7 @@ def main() -> int:
         "iso": {v[1]: v[0] for v in CFG["fips"].values() if v[1]},
         "incidents": items, "hazards": hazards, "advisories": adv, "trend": trend, "risk": country_risk(trend),
         "status": status}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"GeoWatch : {len(items)} dossiers, {len(hazards)} catastrophes, {len(adv)} pays · {OUT.stat().st_size // 1024} Ko")
+    print(f"GeoIntel : {len(items)} dossiers, {len(hazards)} catastrophes, {len(adv)} pays · {OUT.stat().st_size // 1024} Ko")
     for s in status:
         print("  " + ("✓" if s["ok"] else "✗"), s["id"], s.get("n", ""), s.get("err", ""))
     return 0

@@ -74,16 +74,18 @@ Une même annonce reprise par plusieurs sources (régulateur, presse, autres lan
 - **IA actionnable** : pour les publications notées 2 ou 3, date d'effet, processus touchés (confirmation, reporting, marges, règlement, collatéral…) et action attendue. L'IA ne voit que le titre et un extrait : l'action est souvent « lire le texte » quand l'extrait ne suffit pas.
 - **Alertes et résumé du matin** via l'app gratuite ntfy : créer un nom de canal difficile à deviner, l'enregistrer comme secret `NTFY_TOPIC` dans GitHub, et s'y abonner dans l'app ntfy. Toute personne qui connaît le nom du canal peut lire les messages : n'y mettre que des informations publiques (c'est le cas ici).
 
-## GeoWatch : veille géopolitique (seconde application)
+## GeoIntel : carte et boîte à outils OSINT (seconde application)
 
 Adresse : `https://<ton-identifiant>.github.io/<nom-du-depot>/geo/`. S'installe séparément, comme RegWatch (Safari → Partager → Sur l'écran d'accueil).
 
 - `scripts/geo.py`, lancé par le même workflow, écrit `docs/data/geo.json`. Aucune clé ni compte.
 - **Sources** : GDELT 2.0 (presse en anglais, géolocalisée), USGS (séismes M5+), GDACS et NASA EONET (catastrophes), Département d'État américain (avis aux voyageurs).
-- **Écrans** : Carte · Fil · Pays (points de passage maritimes, volume, tendance, niveau US) · Suivi · Sources.
+- **Onglets** : Événements (carte, fil, pays) · Image (EXIF lu sur l'iPhone, recherche inversée, localisation) · Personnes (pseudo, e-mail, téléphone, nom) · Technique (IP, domaine, lien, empreinte, crypto, coordonnées) · Dossier (notes, historique, export).
+- **Ajouter un outil** : une ligne dans `docs/geo/tools.js`.
+- **Interrogés directement depuis l'iPhone** : Google DNS, RIPEstat, RDAP, Have I Been Pwned, Gravatar, GitHub, GitLab, Hacker News, Bluesky. Les autres outils s'ouvrent dans Safari.
 - **Réglages** : `config/geo.json` (durée, plafond, points de passage) ; mots-clés de tri dans `LEXICON` et `NOISE` de `scripts/geo.py`.
 - **Limites** : lieu déduit automatiquement, parfois faux ; le nombre de médias mesure l'attention et non la véracité ; presse en anglais uniquement ; données actualisées toutes les 2 heures, donc impropres à une alerte de sécurité.
-- Pays suivis et dossiers gardés restent dans le navigateur de l'iPhone.
+- Notes, recherches, pays suivis et événements gardés restent dans le navigateur de l'iPhone.
 
 ## Limites connues
 

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GeoWatch</title>
-<meta name="description" content="Veille géopolitique en sources ouvertes : carte, fil, pays, points de passage.">
+<title>GeoIntel</title>
+<meta name="description" content="Carte des événements et boîte à outils OSINT : image, personnes, technique.">
 <meta name="theme-color" content="#e6ebee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1a24" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="GeoWatch">
+<meta name="apple-mobile-web-app-title" content="GeoIntel">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,11 +20,13 @@
 <body>
 <header class="top">
   <div class="top-row">
-    <div><h1 id="title">Carte</h1><p class="meta" id="meta">Chargement…</p></div>
-    <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
+    <div><h1 id="title">Événements</h1><p class="meta" id="meta">Chargement…</p></div>
+    <div class="btns"><button class="icon-btn" id="b-about" data-tab="about" aria-label="Sources et réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.2"/></svg></button>
+    <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button></div>
   </div>
   <div id="filters">
-    <div class="seg" id="win" role="group" aria-label="Période"><button data-v="24">24 h</button><button data-v="72">3 jours</button><button data-v="168">7 jours</button></div>
+    <div class="bar"><div class="seg" id="mode" role="group" aria-label="Affichage"><button data-v="map">Carte</button><button data-v="feed">Fil</button><button data-v="countries">Pays</button></div>
+    <select id="win" aria-label="Période"><option value="24">24 h</option><option value="72">3 jours</option><option value="168">7 jours</option></select></div>
     <div class="chips" id="cats" role="group" aria-label="Catégories"></div>
   </div>
 </header>
@@ -43,12 +45,43 @@
     <div class="seg" id="sort" role="group" aria-label="Tri"><button data-v="n">Volume</button><button data-v="x">Hausse</button><button data-v="l">Niveau US</button></div>
     <p class="hint" id="risk-hint"></p><div id="countries"></div>
   </section>
-  <section id="v-watch" class="view" hidden><div id="watch"></div></section>
+  <section id="v-image" class="view" hidden>
+    <h2>Métadonnées d'une photo</h2>
+    <label class="pick"><input type="file" id="file" accept="image/*,.heic,.heif,.tif,.tiff">Choisir une photo</label>
+    <div id="exif"></div>
+    <h2>Recherche inversée</h2>
+    <input class="field" id="img-url" type="url" placeholder="Lien de l'image (facultatif)" aria-label="Lien de l'image" autocomplete="off">
+    <p class="hint" id="rev-hint"></p><div id="rev"></div>
+    <h2>Trouver le lieu</h2><div id="locate"></div>
+    <h2>Détecter une retouche</h2><div id="verify"></div>
+  </section>
+  <section id="v-people" class="view" hidden>
+    <div class="seg" id="who" role="group" aria-label="Type de recherche"><button data-v="user">Pseudo</button><button data-v="mail">E-mail</button><button data-v="phone">Tél.</button><button data-v="name">Nom</button></div>
+    <form class="ask" id="who-f"><input class="field" id="who-q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button id="who-go">Vérifier</button></form>
+    <p class="hint" id="who-hint"></p><div id="who-live" aria-live="polite"></div><div id="who-tools"></div>
+    <form id="pwd" hidden><h2>Mot de passe exposé ?</h2><div class="ask"><input class="field" id="pwd-q" type="password" placeholder="Mot de passe à tester" aria-label="Mot de passe à tester" autocomplete="off"><button>Tester</button></div>
+      <p id="pwd-out" role="status"></p><p class="hint">Seuls les 5 premiers caractères de son empreinte partent vers Have I Been Pwned, jamais le mot de passe.</p></form>
+  </section>
+  <section id="v-tech" class="view" hidden>
+    <form class="ask" id="tech-f"><input class="field" id="tech-q" type="text" placeholder="IP, domaine, lien, empreinte…" aria-label="Élément à analyser" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button id="tech-go">Analyser</button></form>
+    <p class="hint" id="tech-kind"></p><div id="tech-live" aria-live="polite"></div><div id="tech-tools"></div>
+  </section>
+  <section id="v-watch" class="view" hidden>
+    <h2>Notes</h2><textarea class="field" id="notes" rows="5" placeholder="Hypothèses, liens, points à recouper" aria-label="Notes"></textarea>
+    <div class="acts"><button class="main" id="log-export">Exporter le dossier</button><button id="log-clear">Effacer</button></div>
+    <p class="hint">Tout reste sur cet iPhone, sans chiffrement propre à l'app. Safari peut l'effacer : exporte ce qui compte.</p>
+    <div id="watch"></div>
+    <h2>Recherches effectuées</h2>
+    <label class="opt"><span>Enregistrer mes recherches<small>Valeur cherchée, outil et heure.</small></span><input type="checkbox" id="log-on"></label>
+    <div id="log"></div>
+  </section>
   <section id="v-about" class="view" hidden>
     <h2>Filtre</h2>
     <label class="opt"><span>Masquer les signaux faibles<small>Un seul média, et le titre ne cite ni le lieu ni le pays.</small></span><input type="checkbox" id="strict"></label>
     <h2>Sources</h2><div id="sources"></div>
-    <h2>Lire ces données</h2>
+    <h2>Cadre légal</h2>
+    <p class="hint">Chercher une personne, c'est traiter des données personnelles (LPD en Suisse, RGPD dans l'UE). Il faut un motif légitime, s'en tenir au nécessaire et effacer ensuite. Dans un cadre professionnel, vérifie d'abord les règles de ton employeur.</p>
+    <h2>Lire la carte</h2>
     <ul class="notes">
       <li>Le lieu est déduit automatiquement par GDELT à partir du texte de l'article. Il peut être faux ; « lieu déduit » signale que le titre ne le confirme pas.</li>
       <li>« 5 médias » compte des titres distincts sur des sites distincts, pour un même lieu, une même catégorie et un même jour. Cela mesure l'attention, pas la véracité : plusieurs médias peuvent reprendre la même source.</li>
@@ -62,10 +95,10 @@
 </main>
 <nav class="tabs" id="tabs" aria-label="Navigation">
   <button data-tab="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/></svg>Carte</button>
-  <button data-tab="feed"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Fil</button>
-  <button data-tab="countries"><svg viewBox="0 0 24 24"><path d="M5 21V4h12l-2 4 2 4H5"/></svg>Pays</button>
-  <button data-tab="watch"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg>Suivi</button>
-  <button data-tab="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.2"/></svg>Sources</button>
+  <button data-tab="image"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.500"/><path d="m4 18 5.500-5 3.500 3 3-2.500 4.500 4"/></svg>Image</button>
+  <button data-tab="people"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Personnes</button>
+  <button data-tab="tech"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Technique</button>
+  <button data-tab="watch"><svg viewBox="0 0 24 24"><path d="M3 19V6h6l2 2.500h10V19z"/></svg>Dossier</button>
 </nav>
 <div id="shade" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" hidden>
@@ -75,6 +108,9 @@
 <div id="toast" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>
 <script src="lib/topojson-client.min.js"></script>
+<script src="lib/exifr.js"></script>
+<script src="tools.js"></script>
 <script src="app.js"></script>
+<script src="kit.js"></script>
 </body>
 </html>
