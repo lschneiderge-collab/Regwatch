@@ -67,8 +67,13 @@
     <p class="hint" id="tech-kind"></p><div id="tech-live" aria-live="polite"></div><div id="tech-tools"></div>
   </section>
   <section id="v-watch" class="view" hidden>
-    <h2>Notes</h2><textarea class="field" id="notes" rows="5" placeholder="Hypothèses, liens, points à recouper" aria-label="Notes"></textarea>
-    <div class="acts"><button class="main" id="log-export">Exporter le dossier</button><button id="log-clear">Effacer</button></div>
+    <div class="ask"><select class="field" id="case" aria-label="Dossier ouvert"></select><button data-case="new">Nouveau</button></div>
+    <label>Nom du dossier<input class="field" id="case-name" autocomplete="off"></label>
+    <label>But de la recherche<input class="field" id="case-goal" placeholder="Pourquoi, et ce que tu cherches à établir" autocomplete="off"></label>
+    <label>Notes<textarea class="field" id="notes" rows="4" placeholder="Hypothèses, points à recouper"></textarea></label>
+    <h2 id="items-h">Éléments</h2>
+    <div class="acts"><button class="main" data-case="add">Ajouter un lien ou une note</button><button data-case="export">Exporter</button><button data-case="drop">Supprimer le dossier</button></div>
+    <div id="items"></div>
     <p class="hint">Tout reste sur cet iPhone, sans chiffrement propre à l'app. Safari peut l'effacer : exporte ce qui compte.</p>
     <div id="watch"></div>
     <h2>Recherches effectuées</h2>
@@ -77,13 +82,15 @@
   </section>
   <section id="v-about" class="view" hidden>
     <h2>Filtre</h2>
-    <label class="opt"><span>Masquer les signaux faibles<small>Un seul média, et le titre ne cite ni le lieu ni le pays.</small></span><input type="checkbox" id="strict"></label>
+    <label class="opt"><span>Masquer les signaux faibles<small>Écartés par l'IA ou, s'ils ne sont pas encore contrôlés, un seul média sans lieu cité dans le titre.</small></span><input type="checkbox" id="strict"></label>
     <h2>Sources</h2><div id="sources"></div>
     <h2>Cadre légal</h2>
     <p class="hint">Chercher une personne, c'est traiter des données personnelles (LPD en Suisse, RGPD dans l'UE). Il faut un motif légitime, s'en tenir au nécessaire et effacer ensuite. Dans un cadre professionnel, vérifie d'abord les règles de ton employeur.</p>
     <h2>Lire la carte</h2>
     <ul class="notes">
-      <li>Le lieu est déduit automatiquement par GDELT à partir du texte de l'article. Il peut être faux ; « lieu déduit » signale que le titre ne le confirme pas.</li>
+      <li>Le lieu vient de GDELT, qui le déduit de l'article et se trompe souvent. Une IA contrôle ensuite lieu, catégorie et pertinence d'après les titres seuls, et rédige le titre français. Elle peut aussi se tromper : ouvre l'article avant de conclure.</li>
+      <li>« Non contrôlé » : l'IA n'est pas encore passée, son quota gratuit étant limité. Les événements récents et les plus repris passent d'abord.</li>
+      <li>Cercle vide en pointillé : on ne connaît que le pays, le point est posé au centre.</li>
       <li>« 5 médias » compte des titres distincts sur des sites distincts, pour un même lieu, une même catégorie et un même jour. Cela mesure l'attention, pas la véracité : plusieurs médias peuvent reprendre la même source.</li>
       <li>L'heure est celle de la détection de l'article, pas celle des faits.</li>
       <li>Seule la presse en anglais est couverte. Les pays peu suivis par cette presse sont sous-représentés.</li>
@@ -111,6 +118,7 @@
 <script src="lib/exifr.js"></script>
 <script src="tools.js"></script>
 <script src="app.js"></script>
+<script src="case.js"></script>
 <script src="kit.js"></script>
 </body>
 </html>

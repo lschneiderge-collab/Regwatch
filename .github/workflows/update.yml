@@ -21,7 +21,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,8 +39,10 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       - name: Collecte géopolitique (GeoIntel)
         run: python scripts/geo.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         continue-on-error: true   # une panne ici ne bloque pas RegWatch
-        timeout-minutes: 8
+        timeout-minutes: 12
       - name: Enregistrer les données
         run: |
           git config user.name "regwatch-bot"

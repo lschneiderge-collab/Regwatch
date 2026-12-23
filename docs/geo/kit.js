@@ -22,13 +22,13 @@ const facts = o => '<dl class="facts">' + Object.entries(o).filter(([, v]) => v 
 async function json(u) { const r = await fetch(u, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) }); if (r.status === 404) return null; if (!r.ok) throw new Error('réponse ' + r.status); return r.json(); }
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 /* Une réponse arrivée après une nouvelle recherche ne doit pas écraser celle-ci. */
-let turn = 0;
+let turn = 0, asked = '';
 async function block(el, title, src, fn) {
   const box = document.createElement('div'); box.className = 'panel';
   box.innerHTML = `<h3>${esc(title)}</h3><p class="hint">Recherche…</p>`; el.append(box);
-  const mine = turn;
-  let body; try { body = await fn(); } catch (e) { body = `<p class="hint err">Pas de réponse de ${esc(src)}. Ce n'est pas un résultat négatif.</p>`; }
-  if (mine === turn) box.innerHTML = `<h3>${esc(title)}</h3>${body}<p class="hint">Source : ${esc(src)}</p>`;
+  const mine = turn, subject = title.includes(asked) ? '' : asked;
+  let body, ok = true; try { body = await fn(); } catch (e) { ok = false; body = `<p class="hint err">Pas de réponse de ${esc(src)}. Ce n'est pas un résultat négatif.</p>`; }
+  if (mine === turn) box.innerHTML = `<h3>${esc(title)}</h3>${body}<p class="hint">Source : ${esc(src)}</p>${ok ? `<div class="acts"><button data-case="keep" data-src="${esc(src)}" data-t="${esc(title)}${subject ? ' : ' + esc(subject) : ''}">Ajouter au dossier</button></div>` : ''}`;
 }
 
 /* ---------- Image ---------- */
@@ -48,12 +48,12 @@ async function readPhoto(file) {
   photo.sha = sha; photo.pos = gps ? [+lat.toFixed(6), +lon.toFixed(6)] : null;
   const when = d => d instanceof Date && !isNaN(d) ? d.toLocaleString('fr-CH', { dateStyle: 'long', timeStyle: 'medium' }) : d;
   const url = URL.createObjectURL(file);
-  out.innerHTML = `<div class="panel"><img class="thumb" alt="Aperçu de la photo" src="${url}">
+  out.innerHTML = `<div class="panel"><h3>Photo</h3><img class="thumb" alt="Aperçu de la photo" src="${url}">
     ${facts({ Fichier: file.name, Taille: `${(file.size / 1024).toLocaleString('fr-CH', { maximumFractionDigits: 0 })} Ko`, Appareil: [x?.Make, x?.Model].filter(Boolean).join(' '), Objectif: x?.LensModel,
       'Prise le': when(x?.DateTimeOriginal), 'Décalage horaire': x?.OffsetTimeOriginal, 'Modifiée le': when(x?.ModifyDate), Logiciel: x?.Software, Auteur: x?.Artist || x?.creator, Position: gps ? photo.pos.join(', ') : '' })}
     ${x ? '' : '<p class="hint">Aucune métadonnée. C\'est normal pour une image reçue par WhatsApp, Instagram, X ou une capture d\'écran.</p>'}
     ${x && !gps ? '<p class="hint">Pas de position. Si la photo vient de ta photothèque, iOS a pu la retirer : dans le sélecteur, touche « Options » et active « Position ».</p>' : ''}
-    <div class="acts">${gps ? '<button class="main" data-kit="pin">Voir sur la carte</button><button data-kit="coord">Outils pour ce lieu</button>' : ''}<button data-kit="clean">Copie sans métadonnées</button><button data-kit="sha">Chercher l'empreinte</button></div>
+    <div class="acts">${gps ? '<button class="main" data-kit="pin">Voir sur la carte</button><button data-kit="coord">Outils pour ce lieu</button>' : ''}<button data-kit="clean">Copie sans métadonnées</button><button data-kit="sha">Chercher l'empreinte</button><button data-case="keep" data-t="Photo ${esc(file.name)}" data-src="Fichier photo" data-note="SHA-256 : ${sha}">Ajouter au dossier</button></div>
     ${x ? `<details><summary>Toutes les métadonnées (${Object.keys(x).length})</summary>${facts(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v instanceof Date ? when(v) : typeof v === 'object' ? JSON.stringify(v)?.slice(0, 200) : String(v).slice(0, 200)])))}</details>` : ''}
     <p class="hint">Lecture sur l'iPhone, rien n'est envoyé. Les métadonnées se falsifient facilement : c'est un indice, pas une preuve.</p></div>`;
   out.querySelector('img').onload = e => { photo.w = e.target.naturalWidth; };
@@ -85,7 +85,7 @@ function drawPeople() {
 const clean = (k, v) => { v = v.trim(); return k === 'user' ? v.replace(/^@/, '').replace(/\s+/g, '') : k === 'mail' ? v.toLowerCase() : v; };
 async function checkPerson() {
   const v = clean(who, vals[who]), el = $('#who-live'); if (!v) return $('#who-q').focus();
-  turn++; el.innerHTML = '';
+  turn++; asked = v; el.innerHTML = '';
   const e = encodeURIComponent(v);
   if (who === 'user') {
     log('Pseudo vérifié', v, 'GeoIntel');
@@ -158,7 +158,7 @@ function drawTech() {
 }
 async function checkTech() {
   let [k, v] = detect(vals.tech); const el = $('#tech-live'); if (!k) return $('#tech-q').focus();
-  turn++; el.innerHTML = '';
+  turn++; asked = v; el.innerHTML = '';
   if (k === 'coord') return pin(v.split(',').map(Number), 'Coordonnées');
   if (k === 'url') { v = new URL(v).hostname; k = 'domain'; }
   log(KINDS[k] + ' analysé' + (k === 'ip' ? 'e' : ''), v, 'GeoIntel');
@@ -192,22 +192,6 @@ function ipBlock(el, v) {
   });
 }
 
-/* ---------- Dossier ---------- */
-function log(what, val, tool) { if (!S.logOn) return; S.log = [{ d: new Date().toISOString(), what, val, tool }, ...S.log].slice(0, 500); store(); }
-function drawLog() {
-  $('#notes').value = S.notes; $('#log-on').checked = S.logOn;
-  $('#log').innerHTML = S.log.slice(0, 80).map(l => `<div class="row"><span><b>${esc(l.val || l.what)}</b><small>${esc(l.val ? l.what + ' · ' : '')}${esc(l.tool)} · ${new Date(l.d).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}</small></span></div>`).join('') || '<p class="hint">Aucune recherche enregistrée.</p>';
-}
-async function exportCase() {
-  const t = ['# Dossier GeoIntel', `Exporté le ${new Date().toLocaleString('fr-CH')}`, '', '## Notes', S.notes || '(vide)', '', '## Événements gardés',
-    ...S.saved.map(i => `- ${i.d.slice(0, 16).replace('T', ' ')} UTC · ${i.place}${i.cc ? ', ' + country(i.cc) : ''} · ${i.a[0].t} · ${i.a[0].u}`), '', '## Recherches', ...S.log.map(l => `- ${l.d.slice(0, 16).replace('T', ' ')} UTC · ${l.what} · ${l.val} · ${l.tool}`)].join('\n');
-  const f = new File([t], 'dossier-geointel.txt', { type: 'text/plain' });
-  try {
-    if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] });
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }
-  } catch (e) { if (e.name !== 'AbortError') toast('Export impossible'); }
-}
-
 /* ---------- Écouteurs ---------- */
 let mark = null;
 function pin(pos, title) {
@@ -225,8 +209,6 @@ document.addEventListener('click', e => {
   }
   const b = e.target.closest('button'); if (!b) return;
   if (b.closest('#who')) { who = b.dataset.v; turn++; drawPeople(); return; }
-  if (b.id === 'log-export') return exportCase();
-  if (b.id === 'log-clear') { if (confirm('Effacer les notes et l\'historique des recherches ? Les événements gardés restent.')) { S.log = []; S.notes = ''; store(); drawLog(); } return; }
   ({ pin: () => pin(photo.pos, 'Position de la photo'), coord: () => toTech(photo.pos.join(', ')), clean: cleanPhoto, sha: () => toTech(photo.sha),
     ip: () => { toTech(b.dataset.v); checkTech(); }, map: () => pin(b.dataset.v.split(',').map(Number), 'Position de l\'IP') })[b.dataset.kit]?.();
 });
@@ -237,6 +219,4 @@ $('#tech-q').addEventListener('input', e => { vals.tech = e.target.value; turn++
 $('#who-f').addEventListener('submit', e => { e.preventDefault(); $('#who-q').blur(); if (who === 'user' || who === 'mail') checkPerson(); });
 $('#tech-f').addEventListener('submit', e => { e.preventDefault(); $('#tech-q').blur(); checkTech(); });
 $('#pwd').addEventListener('submit', e => { e.preventDefault(); checkPassword(); });
-$('#notes').addEventListener('input', e => { S.notes = e.target.value; store(); });
-$('#log-on').addEventListener('change', e => { S.logOn = e.target.checked; store(); });
 render(); initMap(); load();

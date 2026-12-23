@@ -8,11 +8,11 @@ const region = new Intl.DisplayNames(['fr'], { type: 'region' });
 const country = cc => { try { return region.of(cc); } catch { return cc; } };
 const TITLES = { map: 'Événements', image: 'Image', people: 'Personnes', tech: 'Technique', watch: 'Dossier', about: 'Sources' };
 const KEY = 'geowatch';
-const S = Object.assign({ tab: 'map', mode: 'map', win: 24, off: [], strict: true, sort: 'n', pass: true, countries: [], saved: [], notes: '', log: [], logOn: true }, read());
+const S = Object.assign({ tab: 'map', mode: 'map', win: 24, off: [], strict: true, sort: 'n', pass: true, countries: [], log: [], logOn: true }, read());
 let D = null, map, land, dots, passes, osm, labels, shown = 40, opener = null;
 
 function read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
-function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* navigation privée */ } }
+function store() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { toast('Stockage plein ou bloqué : modification non enregistrée'); return false; } }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2200); }
 function ago(iso) {
   const m = Math.max(0, (Date.now() - new Date(iso)) / 6e4);
@@ -24,7 +24,10 @@ const css = v => {   // Leaflet dessine sur un canvas : il lui faut la couleur c
 };
 const label = id => D.categories.find(c => c.id === id)?.label || id;
 const media = i => i.src >= 12 ? '12+ médias' : i.src > 1 ? `${i.src} médias` : 'Source unique';
-const weak = i => !i.haz && i.src < 2 && !i.sure;
+const weak = i => !i.haz && (i.ai ? !i.ai.r : i.src < 2 && !i.sure);   // contrôlé par l'IA : c'est elle qui décide
+const head = i => i.ai?.t || i.a[0].t;
+const where = i => i.haz ? i.place : [i.gt === 1 ? '' : i.place, country(i.cc)].filter((x, k, a) => x && a.indexOf(x) === k).join(', ');
+const state = i => i.haz ? '' : !i.ai ? 'non contrôlé' : !i.ai.r ? `écarté par l'IA : ${i.ai.why}` : i.sure ? "contrôlé par l'IA" : "contrôlé par l'IA, lieu supposé";
 const km = (a, b, c, d) => {
   const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
@@ -37,6 +40,7 @@ async function load() {
     const r = await fetch('../data/geo.json?t=' + Date.now());
     if (!r.ok) throw new Error(r.status);
     D = await r.json();
+    D.incidents = corrected(D.incidents);
     // une catastrophe prend la forme d'un dossier, pour une seule liste et une seule carte
     D.all = D.incidents.concat(D.hazards.map(h => ({
       id: h.id, haz: h, cat: 'natural', cc: '', place: h.k, lat: h.lat, lon: h.lon, d: h.d, n: 1, src: 1, sure: true, lvl: h.lvl,
@@ -47,6 +51,24 @@ async function load() {
     if (!D) { $('#meta').textContent = 'Données indisponibles. Vérifie la connexion, puis actualise.'; $('#meta').classList.add('warn'); }
     else toast('Actualisation impossible');
   } finally { $('#refresh').classList.remove('spin'); }
+}
+// Applique les corrections de l'IA, puis réunit les dossiers qui décrivent désormais le même lieu, le même jour.
+function corrected(list) {
+  const by = new Map(), out = [];
+  for (const i of list) {
+    if (i.ai?.r) { const { r, t, n, ...fix } = i.ai; i.was = [i.place, i.cc, i.cat, i.gt]; Object.assign(i, fix); }
+    if (!i.ai?.r) { out.push(i); continue; }
+    const k = [i.cat, i.cc, i.lat, i.lon, i.d0.slice(0, 10)].join('|'), o = by.get(k);
+    if (!o) { by.set(k, i); out.push(i); continue; }
+    const [big, sm] = i.src > o.src ? [i, o] : [o, i];
+    const urls = new Set(big.a.map(a => a.u));
+    big.a = [...big.a, ...sm.a.filter(a => !urls.has(a.u))].slice(0, 8);
+    big.n += sm.n; big.dom = [...new Set([...big.dom, ...sm.dom])]; big.ti = [...new Set([...big.ti, ...sm.ti])];
+    big.src = Math.min(12, big.dom.length, big.ti.length); big.sure ||= sm.sure; if (sm.d > big.d) big.d = sm.d;
+    big.also = [...(big.also || []), sm.id, ...(sm.also || [])];
+    if (big !== o) { by.set(k, big); out[out.indexOf(o)] = big; }
+  }
+  return out;
 }
 const inWindow = () => { const min = Date.now() - S.win * 36e5; return D.all.filter(i => new Date(i.d) >= min && !(S.strict && weak(i))); };
 const visible = () => inWindow().filter(i => !S.off.includes(i.cat));
@@ -59,7 +81,7 @@ function render() {
   $$('#tabs button').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('#filters').hidden = S.tab !== 'map';
   $$('#mode button').forEach(b => press(b, b.dataset.v === S.mode));
-  ({ image: drawImage, people: drawPeople, tech: drawTech, watch: drawLog })[S.tab]?.();   // utilisables sans les données d'actualité
+  ({ image: drawImage, people: drawPeople, tech: drawTech, watch: drawWatch })[S.tab]?.();   // utilisables sans les données d'actualité
   $('#meta').hidden = $('#refresh').hidden = !['map', 'about'].includes(S.tab);
   if (!D) return;
   const old = Date.now() - new Date(D.updated) > 6 * 36e5;
@@ -71,20 +93,19 @@ function render() {
   const left = $('#cats').scrollLeft;
   $('#cats').innerHTML = D.categories.map(c => `<button class="chip" data-cat="${esc(c.id)}" aria-pressed="${!S.off.includes(c.id)}"><i class="c" style="--k:var(--${esc(c.id)})"></i>${esc(c.label)} ${all.filter(i => i.cat === c.id).length}</button>`).join('');
   $('#cats').scrollLeft = left;
-  ({ map: drawMap, feed: drawFeed, countries: drawCountries, watch: drawWatch, about: drawAbout })[view]?.();
+  ({ map: drawMap, feed: drawFeed, countries: drawCountries, about: drawAbout })[view]?.();
 }
 function press(b, on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
 
 function card(i) {
-  const where = i.haz ? i.place : [i.place, country(i.cc)].filter((x, k, a) => x && a.indexOf(x) === k).join(', ');
-  const foot = i.haz ? [i.haz.src, i.haz.s].filter(Boolean).join(' · ') : [media(i), i.sure ? '' : 'lieu déduit'].filter(Boolean).join(' · ');
-  return `<button class="card" data-open="${esc(i.id)}"><span class="h"><i class="c" style="--k:var(--${esc(i.cat)})"></i><b>${esc(where)}</b><time>${ago(i.d)}</time></span><span class="t">${esc(i.a[0].t)}</span><span class="f">${esc(label(i.cat))} · ${esc(foot)}</span></button>`;
+  const foot = i.haz ? [i.haz.src, i.haz.s].filter(Boolean).join(' · ') : `${media(i)} · ${state(i)}`;
+  return `<button class="card" data-open="${esc(i.id)}"><span class="h"><i class="c" style="--k:var(--${esc(i.cat)})"></i><b>${esc(where(i))}</b><time>${ago(i.d)}</time></span><span class="t">${esc(head(i))}</span><span class="f">${esc(label(i.cat))} · ${esc(foot)}</span></button>`;
 }
 const cards = (l, none) => l.length ? l.map(card).join('') : `<p class="empty">${none}</p>`;
 
 function drawFeed() {
   const q = fold($('#q').value.trim());
-  const l = visible().filter(i => !q || fold(`${i.place} ${i.cc && country(i.cc)} ${i.a.map(a => a.t).join(' ')}`).includes(q));
+  const l = visible().filter(i => !q || fold(`${i.place} ${i.cc && country(i.cc)} ${head(i)} ${i.a.map(a => a.t).join(' ')}`).includes(q));
   let day = '', h = '';
   for (const i of l.slice(0, shown)) {
     const d = new Date(i.d).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -118,16 +139,22 @@ function drawCountries() {
 }
 
 function drawWatch() {
+  drawCase();
+  if (!D) return;
   const l = visible().filter(i => S.countries.includes(i.cc));
   $('#watch').innerHTML = (S.countries.length ? '<h2>Pays suivis</h2>' + S.countries.map(cc => `<button class="row" data-cc="${esc(cc)}"><span><b>${esc(country(cc))}</b></span><span class="num">${l.filter(i => i.cc === cc).length}<small>dossiers</small></span></button>`).join('') : '')
-    + (S.saved.length ? '<h2>Événements gardés</h2>' + S.saved.map(card).join('') : '')
     + (S.countries.length ? '<h2>Derniers signaux</h2>' + cards(l.slice(0, 50), 'Rien sur la période dans les pays suivis.') : '')
-    || '<p class="hint">Aucun pays suivi ni événement gardé. Depuis la carte, ouvre un pays ou un événement, puis touche « Suivre » ou « Garder ».</p>';
+    || '<h2>Pays suivis</h2><p class="hint">Aucun. Depuis la carte, touche un pays, puis « Suivre ».</p>';
 }
 
 function drawAbout() {
   $('#strict').checked = S.strict;
-  $('#sources').innerHTML = D.status.map(s => `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
+  $('#sources').innerHTML = D.status.map(s => s.id === 'ai' ? aiRow(s) : `<a class="row" style="color:inherit;text-decoration:none" href="${link(s.url)}" target="_blank" rel="noopener"><span><b>${esc(s.name)}</b><small class="${s.ok ? '' : 'err'}">${s.ok ? `${+s.n} éléments à la dernière collecte` + (s.failed ? `, ${+s.failed} fichiers illisibles` : '') : 'En panne' + (s.last_ok ? `, dernière réponse il y a ${ago(s.last_ok)}` : ', jamais joint') + ' : ' + esc(String(s.err).slice(0, 80))}</small></span></a>`).join('');
+}
+
+function aiRow(s) {
+  const t = s.checked ? `${+s.checked} événements contrôlés, dont ${+s.off} écartés. ${+s.pending} en attente.` : 'Aucun événement contrôlé pour l\'instant.';
+  return `<div class="row"><span><b>${esc(s.name)}</b><small>${t}</small>${s.err ? `<small class="err">Dernier passage : ${esc(String(s.err).slice(0, 100))}</small>` : ''}</span></div>`;
 }
 
 /* ---------- Carte ---------- */
@@ -196,9 +223,9 @@ function drawMap() {
   Object.values(groups).map(g => {
     const w = {}; let n = 0;
     for (const i of g) { const k = i.haz ? i.lvl * 3 : i.src; w[i.cat] = (w[i.cat] || 0) + k; n += k; }
-    return { g, n, cat: Object.keys(w).sort((a, b) => w[b] - w[a])[0] };
-  }).sort((a, b) => b.n - a.n).forEach(({ g, n, cat }) => {   // les petits par-dessus les gros
-    L.circleMarker([g[0].lat, g[0].lon], { radius: Math.min(20, 3.5 + 1.7 * Math.sqrt(n)), color: edge, weight: 1, fillColor: col[cat], fillOpacity: .78, bubblingMouseEvents: false })
+    return { g, n, wide: !g[0].haz && g.every(i => i.gt === 1), cat: Object.keys(w).sort((a, b) => w[b] - w[a])[0] };
+  }).sort((a, b) => b.n - a.n).forEach(({ g, n, cat, wide }) => {   // les petits par-dessus les gros
+    L.circleMarker([g[0].lat, g[0].lon], { radius: Math.min(20, 3.5 + 1.7 * Math.sqrt(n)), ...(wide ? { color: col[cat], weight: 2, dashArray: '3 4', fillOpacity: .15 } : { color: edge, weight: 1, fillOpacity: .78 }), fillColor: col[cat], bubblingMouseEvents: false })
       .on('click', () => openPlace(g)).addTo(dots);
   });
   if (S.pass) for (const p of D.chokepoints)
@@ -214,12 +241,12 @@ function sheet(title, body) {
   $('#sh-title').textContent = title; $('#sh-body').innerHTML = body;
   $('#sheet').hidden = $('#shade').hidden = false; $('#sheet').scrollTop = 0; $('#sh-title').focus();
 }
-function closeSheet() { $('#sheet').hidden = $('#shade').hidden = true; opener?.focus?.(); if (S.tab === 'watch' && D) drawWatch(); }
-const find = id => D.all.find(i => i.id === id) || S.saved.find(i => i.id === id);
+function closeSheet() { $('#sheet').hidden = $('#shade').hidden = true; opener?.focus?.(); if (S.tab === 'watch') drawWatch(); }
+const find = id => D?.all.find(i => i.id === id || i.also?.includes(id)) || S.cases.flatMap(c => c.items).find(x => x.ev?.id === id)?.ev;
 
 function openPlace(g) {
   if (g.length === 1) return openOne(g[0].id);
-  sheet(g[0].haz ? 'Même lieu' : g[0].place, g.map(card).join(''));
+  sheet(g[0].haz ? 'Même lieu' : where(g[0]), g.map(card).join(''));
 }
 function openPass(p) { sheet(p.name, `<p class="hint">${esc(p.why)}. Signaux à moins de ${+D.chokepoint_km} km.</p>` + cards(near(p).slice(0, 60), 'Aucun signal sur la période.')); }
 function openCountry(cc) {
@@ -230,11 +257,13 @@ function openCountry(cc) {
 }
 function openOne(id) {
   const i = find(id); if (!i) return;
-  const la = +i.lat, lo = +i.lon, kept = S.saved.some(x => x.id === id);
+  const la = +i.lat, lo = +i.lon;
   const day = new Date(i.d), from = new Date(day - 12 * 864e5).toISOString().slice(0, 10), to = new Date(+day + 864e5).toISOString().slice(0, 10);
   const vague = i.gt === 1 ? 'pays entier' : i.gt === 2 || i.gt === 5 ? 'région' : '';
-  sheet(i.haz ? i.haz.k : i.place, `<p class="hint">${esc(i.haz ? `${label(i.cat)} · ${i.haz.src}` : `${country(i.cc)} · ${label(i.cat)} · ${media(i)}`)}. ${i.haz ? '' : (i.sure ? 'Lieu ou pays cité dans un titre.' : "Lieu déduit de l'article, non confirmé par le titre.") + (vague ? ` Position approximative (${vague}).` : '')}</p>
-    <div class="acts"><button class="main" data-keep="${esc(id)}">${kept ? 'Retirer du suivi' : 'Garder'}</button><button data-share="${esc(id)}">Partager</button>${i.cc ? `<button data-cc="${esc(i.cc)}">${esc(country(i.cc))}</button>` : ''}</div>
+  const moved = i.was && (i.was[0] !== i.place || i.was[1] !== i.cc) ? `Placé d'abord par GDELT : ${where({ place: i.was[0], cc: i.was[1], gt: i.was[3] })}. ` : '';
+  sheet(i.haz ? i.haz.k : where(i), `<p class="hint">${esc(i.haz ? `${label(i.cat)} · ${i.haz.src}` : `${country(i.cc)} · ${label(i.cat)} · ${media(i)}`)}. ${i.haz ? '' : (i.ai?.r ? (i.sure ? "Lieu et catégorie contrôlés par une IA, qui peut se tromper. " : "Lieu supposé par une IA, à confirmer. ") + moved : i.ai ? `Écarté par l'IA (${i.ai.why}). ` : 'Pas encore contrôlé par l\'IA : lieu et catégorie automatiques, souvent faux. ') + (vague ? `Position approximative (${vague}).` : '')}</p>
+    <div class="acts"><button class="main" data-keep="${esc(id)}">${kept(id) ? 'Retirer du dossier' : 'Garder'}</button><button data-share="${esc(id)}">Partager</button>${i.cc ? `<button data-cc="${esc(i.cc)}">${esc(country(i.cc))}</button>` : ''}</div>
+    ${i.ai?.t ? `<p class="lead">${esc(i.ai.t)}</p><p class="hint">Résumé par IA à partir des titres ci-dessous.</p>` : ''}
     <h3>${i.haz ? 'Source' : i.n > i.a.length ? `Articles (${i.a.length} sur ${+i.n})` : 'Articles'}</h3>
     ${i.a.map(a => `<a class="card" href="${link(a.u)}" target="_blank" rel="noopener"><span class="h"><b>${esc(a.dom)}</b><time>${ago(a.d)}</time></span><span class="t">${esc(a.t)}</span></a>`).join('')}
     <h3>Vérifier par toi-même</h3>
@@ -248,7 +277,7 @@ function openOne(id) {
 }
 async function share(id) {
   const i = find(id);
-  const text = `${i.haz ? i.haz.k : `${i.place}, ${country(i.cc)}`} · ${label(i.cat)}\n${i.a[0].t}\n${i.haz ? i.haz.src : media(i) + (i.sure ? '' : ', lieu déduit')}\n${i.lat}, ${i.lon}\n${i.a[0].u}`;
+  const text = `${i.haz ? i.haz.k : where(i)} · ${label(i.cat)}\n${head(i)}\n${i.haz ? i.haz.src : `${media(i)}, ${state(i)}`}\n${i.lat}, ${i.lon}\n${i.a[0].u}`;
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Texte copié'); } }
   catch (e) { if (e.name !== 'AbortError') toast('Partage impossible'); }
 }
@@ -258,26 +287,21 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.tab) { if ($('#sheet').hidden === false) closeSheet(); S.tab = d.tab; shown = 40; store(); render(); return; }
+  if (b.id === 'sh-close') return closeSheet();   // les fiches du dossier s'ouvrent aussi sans données
+  if (d.open && !D) return openOne(d.open);
   if (!D) { if (b.id === 'refresh') load(); return; }
   if (d.cat) { S.off = S.off.includes(d.cat) ? S.off.filter(x => x !== d.cat) : [...S.off, d.cat]; store(); render(); $(`#cats [data-cat="${d.cat}"]`)?.focus({ preventScroll: true }); }
   else if (d.open) openOne(d.open);
   else if (d.cc) openCountry(d.cc);
   else if (d.pass) openPass(D.chokepoints.find(p => p.id === d.pass));
   else if (d.follow) { S.countries = S.countries.includes(d.follow) ? S.countries.filter(x => x !== d.follow) : [...S.countries, d.follow]; store(); openCountry(d.follow); }
-  else if (d.keep) {
-    const i = find(d.keep);   // copie complète : le dossier reste lisible après sa sortie des 7 jours
-    S.saved = S.saved.some(x => x.id === i.id) ? S.saved.filter(x => x.id !== i.id) : [i, ...S.saved].slice(0, 100);
-    store(); toast(S.saved.some(x => x.id === i.id) ? 'Dossier gardé' : 'Dossier retiré');
-    b.textContent = S.saved.some(x => x.id === i.id) ? 'Retirer du suivi' : 'Garder';
-    if (!D.all.includes(i) && !S.saved.includes(i)) closeSheet();
-  }
+  else if (d.keep) { const i = find(d.keep); if (i) { toggleEvent(i); b.textContent = kept(i.id) ? 'Retirer du dossier' : 'Garder'; } }
   else if (d.share) share(d.share);
   else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => toast('Coordonnées copiées'), () => toast('Copie impossible'));
   else if (b.closest('#mode')) { S.mode = d.v; shown = 40; store(); render(); }
   else if (b.closest('#sort')) { S.sort = d.v; store(); render(); }
   else if (b.id === 'more') { shown += 40; drawFeed(); }
   else if (b.id === 'refresh') load();
-  else if (b.id === 'sh-close') closeSheet();
   else if (b.id === 'b-world') map.setView([26, 30], 1.75);
   else if (b.id === 'b-pass') { S.pass = !S.pass; store(); drawMap(); }
   else if (b.id === 'b-osm') {

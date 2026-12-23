@@ -78,14 +78,15 @@ Une même annonce reprise par plusieurs sources (régulateur, presse, autres lan
 
 Adresse : `https://<ton-identifiant>.github.io/<nom-du-depot>/geo/`. S'installe séparément, comme RegWatch (Safari → Partager → Sur l'écran d'accueil).
 
-- `scripts/geo.py`, lancé par le même workflow, écrit `docs/data/geo.json`. Aucune clé ni compte.
+- `scripts/geo.py`, lancé par le même workflow, écrit `docs/data/geo.json`. La collecte n'a besoin d'aucune clé ; le contrôle par IA réutilise le secret `GEMINI_API_KEY` de RegWatch.
 - **Sources** : GDELT 2.0 (presse en anglais, géolocalisée), USGS (séismes M5+), GDACS et NASA EONET (catastrophes), Département d'État américain (avis aux voyageurs).
-- **Onglets** : Événements (carte, fil, pays) · Image (EXIF lu sur l'iPhone, recherche inversée, localisation) · Personnes (pseudo, e-mail, téléphone, nom) · Technique (IP, domaine, lien, empreinte, crypto, coordonnées) · Dossier (notes, historique, export).
+- **Contrôle par IA** : Gemini juge chaque événement d'après ses titres (hors sujet, catégorie, lieu, titre français). Il choisit le lieu parmi ceux relevés par GDELT (`docs/data/geo_lieux.json`) ou s'en tient au pays, sans jamais fournir de coordonnées. Réglages dans `ai` de `config/geo.json` : modèle distinct de celui de RegWatch pour ménager son quota, 6 requêtes de 25 événements par collecte. Sans clé ou quota épuisé, les événements restent affichés « non contrôlé ».
+- **Onglets** : Événements (carte, fil, pays) · Image (EXIF lu sur l'iPhone, recherche inversée, localisation) · Personnes (pseudo, e-mail, téléphone, nom) · Technique (IP, domaine, lien, empreinte, crypto, coordonnées) · Dossier (un par sujet : notes, éléments avec source, dates, cotation A–F / 1–6 et archivage Wayback ou archive.today, historique, export).
 - **Ajouter un outil** : une ligne dans `docs/geo/tools.js`.
 - **Interrogés directement depuis l'iPhone** : Google DNS, RIPEstat, RDAP, Have I Been Pwned, Gravatar, GitHub, GitLab, Hacker News, Bluesky. Les autres outils s'ouvrent dans Safari.
 - **Réglages** : `config/geo.json` (durée, plafond, points de passage) ; mots-clés de tri dans `LEXICON` et `NOISE` de `scripts/geo.py`.
-- **Limites** : lieu déduit automatiquement, parfois faux ; le nombre de médias mesure l'attention et non la véracité ; presse en anglais uniquement ; données actualisées toutes les 2 heures, donc impropres à une alerte de sécurité.
-- Notes, recherches, pays suivis et événements gardés restent dans le navigateur de l'iPhone.
+- **Limites** : lieu déduit automatiquement, parfois faux, même après le contrôle par IA ; le nombre de médias mesure l'attention et non la véracité ; presse en anglais uniquement ; données actualisées toutes les 2 heures, donc impropres à une alerte de sécurité.
+- Dossiers, recherches et pays suivis restent dans le navigateur de l'iPhone.
 
 ## Limites connues
 
