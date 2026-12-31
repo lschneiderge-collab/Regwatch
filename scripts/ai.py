@@ -215,7 +215,13 @@ def _needs(i: dict) -> bool:
     ai = i.get("ai")
     if not ai:
         return True
-    return ai.get("v") != PROMPT_VERSION and ai.get("p", 0) >= 2
+    if ai.get("v") == PROMPT_VERSION:
+        return False
+    # ancienne consigne : on revoit les prioritaires, et les titres de presse qui ne citent que des années
+    # révolues (« programme 2018-2019 ») pour repérer les vieux articles réindexés
+    years = [int(y) for y in re.findall(r"\b(20[0-3]\d)\b", i["t"])]
+    stale = i.get("ty") == "press" and years and max(years) <= datetime.now(timezone.utc).year - 2
+    return ai.get("p", 0) >= 2 or bool(stale)
 
 
 def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
