@@ -79,12 +79,16 @@ def url_date(url: str) -> datetime | None:
         return None
     mo = m.group(2).lower()
     mo = MONTHS.index(mo) + 1 if mo in MONTHS else int(mo)
-    return datetime(int(m.group(1)), mo, int(m.group(3) or 1), tzinfo=timezone.utc)
+    y = int(m.group(1))
+    if m.group(3):
+        return datetime(y, mo, int(m.group(3)), tzinfo=timezone.utc)
+    # mois seul : dernier jour du mois (les comptes rendus paraissent souvent des semaines après la réunion)
+    return datetime(y + mo // 12, mo % 12 + 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
 
 
 def fix_date(item: dict) -> None:
     ud = url_date(item["u"])
-    if ud and (datetime.fromisoformat(item["d"]) - ud).days > 45:
+    if ud and (datetime.fromisoformat(item["d"]) - ud).days > 180:  # 6 mois : page ancienne retouchée
         item["d"] = ud.isoformat(timespec="minutes")
         item["old"] = 1
 
