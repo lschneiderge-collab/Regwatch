@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 PROCESSES = ["confirmation", "reporting", "marges", "reglement", "collateral", "valorisation", "liquidite", "kyc", "aucun"]
 GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
 # Ancien point d'accès (Azure), accepte aussi le jeton GitHub ; noms de modèles sans préfixe « openai/ »
@@ -41,8 +41,9 @@ Pour chacune, tu produis :
 - "date_effet" : date d'entrée en vigueur ou d'échéance au format AAAA-MM-JJ si elle figure dans le titre ou l'extrait (AAAA-MM-01 si seul le mois est donné) ; sinon chaîne vide. Jamais la date de publication ou du communiqué lui-même. Ne devine jamais une date.
 - "processus" : processus opérationnels touchés, parmi : confirmation (confirmation et affirmation des opérations), reporting (déclarations aux référentiels centraux, EMIR, CFTC, SFTR), marges (appels de marge, IM/VM, CCP), reglement (règlement-livraison, CLS, T+1, échecs), collateral (gestion du collatéral, haircuts), valorisation (prix, courbes, indices de référence), liquidite (financement, LCR, marché monétaire), kyc (onboarding, LBC/FT) ; ["aucun"] si rien de concret.
 - "action" : si priorite >= 2, l'action concrète attendue d'une équipe opérations FX / dérivés, en une phrase courte commençant par un verbe (ex. « Vérifier l'impact sur les cut-offs de confirmation ») ; sinon chaîne vide. N'invente pas d'obligation absente du texte : si le texte ne permet pas de conclure, écris « Lire le texte pour évaluer l'impact ».
+- "ancien" : true si la publication n'est pas une actualité mais un document ou un article ancien remis en ligne ou réindexé : programme de travail, priorités, rapport ou consultation d'une année révolue (ex. « programme de travail 2018-2019 », « priorités 2021-2022 »), page datée de plus de 6 mois avant la date du jour indiquée. false pour une actualité récente, même si elle parle d'un texte ancien (ex. une révision annoncée aujourd'hui d'une règle de 2018, un bilan annuel publié en fin d'année). En cas de doute : false.
 Les publications de presse peuvent être imprécises ou promotionnelles : ne leur donne pas plus de priorité que leur contenu ne le justifie.
-Réponds uniquement avec un objet JSON de la forme {"items": [{"id": ..., "resume": ..., "categories": [...], "priorite": 0, "motif": ..., "date_effet": "", "processus": [...], "action": ""}]}, un élément par publication reçue."""
+Réponds uniquement avec un objet JSON de la forme {"items": [{"id": ..., "resume": ..., "categories": [...], "priorite": 0, "motif": ..., "date_effet": "", "processus": [...], "action": "", "ancien": false}]}, un élément par publication reçue."""
 
 
 def _schema(cat_ids: list[str]) -> dict:
@@ -62,8 +63,9 @@ def _schema(cat_ids: list[str]) -> dict:
                         "date_effet": {"type": "string"},
                         "processus": {"type": "array", "items": {"type": "string", "enum": PROCESSES}},
                         "action": {"type": "string"},
+                        "ancien": {"type": "boolean"},
                     },
-                    "required": ["id", "resume", "categories", "priorite", "motif", "date_effet", "processus", "action"],
+                    "required": ["id", "resume", "categories", "priorite", "motif", "date_effet", "processus", "action", "ancien"],
                     "additionalProperties": False,
                 },
             }
@@ -225,7 +227,7 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
 
     cat_ids = [c["id"] for c in categories] + ["other"]
     cat_list = "\n".join(f"- {c['id']} : {c['label']}" for c in categories) + "\n- other : Autres"
-    system = f"{SYSTEM}\n\nActivités suivies :\n{cfg['focus']}\n\nCatégories disponibles :\n{cat_list}"
+    system = f"{SYSTEM}\n\nDate du jour : {datetime.now(timezone.utc):%Y-%m-%d}.\n\nActivités suivies :\n{cfg['focus']}\n\nCatégories disponibles :\n{cat_list}"
     schema = _schema(cat_ids)
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=cfg.get("backlog_days", 30))).isoformat()
@@ -237,7 +239,7 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
 
     for start in range(0, len(todo), size):
         batch = todo[start:start + size]
-        payload = [{"id": i["id"], "titre": i["t"], "extrait": i["s"][:600], "source": i["sn"],
+        payload = [{"id": i["id"], "date": i["d"][:10], "titre": i["t"], "extrait": i["s"][:600], "source": i["sn"],
                     "type": "régulateur" if i["ty"] == "official" else "presse", "zone": i["z"]}
                    for i in batch]
         try:
@@ -262,7 +264,10 @@ def enrich(items: list[dict], categories: list[dict], cfg: dict) -> dict:
             eff = str(r.get("date_effet") or "").strip()
             eff = eff if re.fullmatch(r"20\d\d-[01]\d-[0-3]\d", eff) else ""
             procs = [x for x in (r.get("processus") or []) if x in PROCESSES and x != "aucun"][:4]
-            item["ai"] = {"s": r["resume"].strip()[:600], "c": cats, "p": prio,
+            old = r.get("ancien") is True
+            if old:
+                prio = 0  # contenu ancien réindexé : jamais prioritaire ni signalé comme nouveau
+            item["ai"] = {"s": r["resume"].strip()[:600], "c": cats, "p": prio, **({"old": 1} if old else {}),
                           "w": str(r.get("motif", "")).strip()[:120], "v": PROMPT_VERSION,
                           "e": eff, "pr": procs, "a": str(r.get("action") or "").strip()[:200] if prio >= 2 else ""}
             done += 1

@@ -339,3 +339,4 @@ body.compact .item .act{display:none}
 /* quatre boutons en haut : le titre rétrécit pour ne pas passer dessous */
 @media(max-width:430px){.top-btns{gap:4px}.top-row h1{font-size:clamp(20px,6.9vw,28px);white-space:nowrap}}
 @media(max-width:359px){.top-btns .icon-btn{width:38px;height:38px}}
+.oldtag{margin-left:6px;padding:0 6px;border-radius:6px;background:var(--chip);color:var(--muted);font-size:11px}

@@ -32,6 +32,8 @@ function collapse(list) {
   }
   return out.sort((a, b) => (b._d || b.d).localeCompare(a._d || a.d));
 }
+// Contenu ancien remis en ligne (date dans l'adresse ou repéré par l'IA) : affiché mais jamais compté comme nouveauté.
+const isOld = i => !!(i.old || i.ai?.old);
 const zoneOn = z => !st.zones || st.zones.includes(z);
 const catLabel = id => (news.categories.find(c => c.id === id) || {}).label || id;
 
@@ -62,7 +64,7 @@ async function load() {
   if (st.autoSeen0) for (const i of news.items) if (i.ai && i.ai.p === 0 && !st.read[i.id]) st.read[i.id] = Date.now();
   persist();
   const since = st.lastSeen;
-  ui.newCount = since ? collapse(news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id])).length : 0;
+  ui.newCount = since ? collapse(news.items.filter(i => i.d > since && zoneOn(i.z) && !st.read[i.id] && !isOld(i))).length : 0;
   $('#refresh').classList.remove('spin');
   render();
 }
@@ -148,7 +150,7 @@ function dupsHTML(i) {
 function itemHTML(i) {
   const read = st.read[i.id], saved = st.saved[i.id];
   return `<div class="swipe" data-sw="${esc(i.id)}"><div class="sw-bg"><span class="sw-l">⭐ À lire</span><span class="sw-r">✓ Vu</span></div><a class="item lv${prioOf(i)}${read ? ' read' : ''}" href="${esc(i.u)}" target="_blank" rel="noopener" data-id="${esc(i.id)}">
-    <div class="it-h">${read ? '' : '<span class="dot" aria-label="non lu"></span>'}<span class="z">${esc(i.z)}</span><span class="src">${esc(i.sn)}</span><span>· ${esc(rel(i.d))}</span></div>
+    <div class="it-h">${read ? '' : '<span class="dot" aria-label="non lu"></span>'}<span class="z">${esc(i.z)}</span><span class="src">${esc(i.sn)}</span><span>· ${esc(rel(i.d))}</span>${isOld(i) ? '<span class="oldtag" title="Contenu ancien remis en ligne ou réindexé : pas une nouveauté">ancien</span>' : ''}</div>
     <p class="it-t">${esc(i.t)}</p>
     ${i.ai && i.ai.p >= 2 ? `<p class="prio p${i.ai.p}">${i.ai.p === 3 ? 'Priorité haute' : 'À suivre'}${i.ai.w ? ' · ' + esc(i.ai.w) : ''}</p>` : ''}
     ${i.ai ? `<p class="it-s ai">${esc(i.ai.s)}</p>` : i.s ? `<p class="it-s">${esc(i.s)}</p>` : ''}

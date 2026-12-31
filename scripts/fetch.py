@@ -67,10 +67,40 @@ def entry_date(e) -> datetime | None:
     return None
 
 
+MONTHS = "january february march april may june july august september october november december".split()
+URL_DATE = re.compile(r"/(20\d\d)[/-](0[1-9]|1[0-2]|" + "|".join(MONTHS) + r")(?:[/-](0[1-9]|[12]\d|3[01]))?[/-]", re.I)
+
+
+def url_date(url: str) -> datetime | None:
+    """Date inscrite dans l'adresse (…/2024/march/…, …/2024/07/15/…) : plus fiable que la date du flux,
+    que certains sites remettent à jour quand ils retouchent une ancienne page."""
+    m = URL_DATE.search(url)
+    if not m:
+        return None
+    mo = m.group(2).lower()
+    mo = MONTHS.index(mo) + 1 if mo in MONTHS else int(mo)
+    return datetime(int(m.group(1)), mo, int(m.group(3) or 1), tzinfo=timezone.utc)
+
+
+def fix_date(item: dict) -> None:
+    ud = url_date(item["u"])
+    if ud and (datetime.fromisoformat(item["d"]) - ud).days > 45:
+        item["d"] = ud.isoformat(timespec="minutes")
+        item["old"] = 1
+
+
+def gn_recent(url: str) -> str:
+    """Recherche Google News limitée aux 7 derniers jours : sinon Google renvoie aussi
+    d'anciens articles jugés pertinents, qui remontent comme des nouveautés."""
+    if not gnews.is_gn(url) or "when%3A" in url or "when:" in url:
+        return url
+    return re.sub(r"([?&]q=[^&]*)", lambda m: m.group(1) + "+when%3A7d", url, count=1)
+
+
 def fetch_feed(src: dict, categories: list[dict]):
     started = time.time()
     try:
-        r = (gnews.get if gnews.is_gn(src["url"]) else requests.get)(src["url"], headers={"User-Agent": UA}, timeout=25)
+        r = (gnews.get if gnews.is_gn(src["url"]) else requests.get)(gn_recent(src["url"]), headers={"User-Agent": UA}, timeout=25)
         r.raise_for_status()
         feed = feedparser.parse(r.content)
         if feed.bozo and not feed.entries:
@@ -136,6 +166,7 @@ def update_news() -> tuple[list[dict], dict]:
             continue
         if not item.get("ai") and (old_ai.get(item["id"]) or old_ai.get(key)):
             item["ai"] = old_ai.get(item["id"]) or old_ai.get(key)
+        fix_date(item)
         # reclassement à chaque passage : un changement de mots-clés s'applique aussi à l'historique
         item["c"] = classify(f"{item['t']} {item['s']}", categories)
         merged[item["id"]] = item
